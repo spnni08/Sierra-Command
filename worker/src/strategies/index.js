@@ -2,7 +2,7 @@
 // reports AND-style factor telemetry — see shared.js for the evaluation
 // helper and buildExit() for the fixed-vs-trailing exit bracket.
 //
-// The ten non-ICT WAVESCOUT strategies were removed on 2026-12-30. Their rows
+// The ten non-ICT WAVESCOUT strategies and sc_keylevel_sweep were removed on 2026-12-30. Their rows
 // stay in D1's `strategies` table wherever old signals/trades point at them,
 // so the trade history keeps its strategy names; the API only lists ids that
 // are registered here (see isRegisteredStrategy below).
@@ -15,7 +15,6 @@ import { buildExit } from './shared.js';
 
 import * as cryptoIctSmc from './cryptoIctSmc.js';
 import * as ictSweepMss from './ictSweepMss.js';
-import * as scKeylevelSweep from './scKeylevelSweep.js';
 import * as ictMtfDiscretionary from './ictMtfDiscretionary.js';
 import * as orderflowSetup1 from './orderflowSetup1.js';
 
@@ -82,22 +81,6 @@ STRATEGY_REGISTRY.ict_sweep_mss_sl = {
   exit: { mode: 'levels_trailing' },
 };
 
-// sc_keylevel_sweep — session-key-level sweep -> CHoCH -> confluence-zone
-// entry, exit.mode:'levels' like ict_sweep_mss (structure-derived SL/TP off
-// the signal — see routes/webhook.js's computeBracket()), but with no
-// "(SL)" trailing twin: the strategy's own spec (scKeylevelSweep.js) only
-// describes a single fixed SL/TP scheme, not a trailing-management scheme,
-// so only the base key is registered here.
-STRATEGY_REGISTRY.sc_keylevel_sweep = {
-  key: 'sc_keylevel_sweep',
-  label: scKeylevelSweep.label,
-  assetClass: scKeylevelSweep.assetClass,
-  cooldownMinutes: null,
-  disableShorts: false,
-  evaluate: scKeylevelSweep.evaluate,
-  exit: scKeylevelSweep.exit,
-};
-
 // ict_mtf_discretionary — AI-driven ICT Multi-Timeframe discretionary strategy.
 // No "(SL)" trailing variant: exit is gegen_bos_ms_15m (counter-structure signal),
 // not a fixed bracket or trailing stop. SL is AI-derived (behind FVG zone).
@@ -114,7 +97,7 @@ STRATEGY_REGISTRY.ict_mtf_discretionary = {
   exit: ictMtfDiscretionary.exit,
 };
 
-// orderflow_setup1: Stop und Ziel kommen wie bei sc_keylevel_sweep als feste
+// orderflow_setup1: Stop und Ziel kommen wie bei ict_sweep_mss als feste
 // Kurse aus dem Signal, deshalb ohne "(SL)"-Zwilling.
 STRATEGY_REGISTRY.orderflow_setup1 = {
   key: orderflowSetup1.key,

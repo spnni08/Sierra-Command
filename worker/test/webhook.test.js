@@ -307,47 +307,40 @@ describe('webhook secret check', () => {
   });
 });
 
-// sc_keylevel_sweep factors — see src/strategies/scKeylevelSweep.js. All
-// booleans are Pine-computed (this app never recomputes sweep/CHoCH/zone
-// thresholds), so a "full valid" payload just sets every gating field true
-// and supplies the structural slPrice/tpPrice exit.mode:'levels' needs.
-const keylevelSweepLongPayload = {
+// Matches every orderflow_setup1 factor and supplies the structural
+// slPrice/tpPrice that exit.mode:'levels' needs.
+const orderflowLongPayload = {
   symbol: 'BTCUSDT',
   direction: 'long',
   price: 65000,
   close: 65000,
-  liquidity_sweep: true,
-  choch_confirmed: true,
-  entry_close_in_zone: true,
-  confluence_min_ok: true,
-  min_rr_ok: true,
-  not_invalidated: true,
-  confluence_count: 2,
-  confluence_factors: ['fvg_choch_impulse', 'order_block'],
+  zone_touched: true,
+  reversal_candle: true,
+  delta_flip: true,
+  close_beyond_vpoc: true,
   slPrice: 64500,
   tpPrice: 66500,
 };
 
-describe('sc_keylevel_sweep — exit.mode:\'levels\' uses the payload\'s structural SL/TP, not a generic bracket', () => {
+describe('orderflow_setup1 — exit.mode:\'levels\' uses the payload\'s structural SL/TP, not a generic bracket', () => {
   it('opens a trade with the exact slPrice/tpPrice the payload provides', async () => {
     const env = makeEnv();
-    const res = await postWebhook('sc_keylevel_sweep', keylevelSweepLongPayload, env);
+    const res = await postWebhook('orderflow_setup1', orderflowLongPayload, env);
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
     expect(body.data.trade).toBeTruthy();
     expect(body.data.trade.sl).toBe(64500);
     expect(body.data.trade.tp).toBe(66500);
-    // No "(SL)" twin — sc_keylevel_sweep has no _sl variant (single fixed
-    // SL/TP scheme, see the strategy module's header comment).
+    // No "(SL)" twin — orderflow_setup1 has no _sl variant.
     expect(body.data.pairedTrade ?? null).toBeNull();
     expect(env.tables.trades).toHaveLength(1);
   });
 
   it('falls back to the generic %-bracket when the payload omits slPrice/tpPrice, rather than rejecting the trade', async () => {
     const env = makeEnv();
-    const { slPrice, tpPrice, ...payloadWithoutLevels } = keylevelSweepLongPayload;
-    const res = await postWebhook('sc_keylevel_sweep', payloadWithoutLevels, env);
+    const { slPrice, tpPrice, ...payloadWithoutLevels } = orderflowLongPayload;
+    const res = await postWebhook('orderflow_setup1', payloadWithoutLevels, env);
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
@@ -359,11 +352,11 @@ describe('sc_keylevel_sweep — exit.mode:\'levels\' uses the payload\'s structu
 
   it('still opens a trade when a factor is false (2026-09-25: Pine is trusted, not re-checked)', async () => {
     const env = makeEnv();
-    const res = await postWebhook('sc_keylevel_sweep', { ...keylevelSweepLongPayload, choch_confirmed: false }, env);
+    const res = await postWebhook('orderflow_setup1', { ...orderflowLongPayload, delta_flip: false }, env);
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
-    expect(body.data.failed).toContain('choch_confirmed');
+    expect(body.data.failed).toContain('delta_flip');
     expect(body.data.legacyPassed).toBe(false);
     expect(body.data.trade).toBeTruthy();
     expect(env.tables.trades).toHaveLength(1);
@@ -374,9 +367,9 @@ describe('exit_mode CHECK-constraint bucketing (dbExitMode) — a latent bug aff
   // fakeD1 doesn't itself enforce CHECK constraints, so this test asserts
   // the *mapped* value that gets bound (what would satisfy the real D1
   // constraint), which is what actually matters here.
-  it('sc_keylevel_sweep (exit.mode:\'levels\') persists exit_mode \'fixed\', a CHECK-satisfying value', async () => {
+  it('orderflow_setup1 (exit.mode:\'levels\') persists exit_mode \'fixed\', a CHECK-satisfying value', async () => {
     const env = makeEnv();
-    await postWebhook('sc_keylevel_sweep', keylevelSweepLongPayload, env);
+    await postWebhook('orderflow_setup1', orderflowLongPayload, env);
     expect(env.tables.trades).toHaveLength(1);
     expect(env.tables.trades[0].exit_mode).toBe('fixed');
     expect(env.tables.signals[0].exit_mode).toBe('fixed');

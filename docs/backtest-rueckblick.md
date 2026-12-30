@@ -22,7 +22,7 @@ Der erste Lauf lädt ein ganzes Jahr und dauert länger. Danach liegen die Tage 
 | `ict_sweep_mss`, `_sl` | 15 min | ebenso, mit den Standardwerten des Adapters |
 | `orderflow_setup1` | 5 min | `DEFAULT_PARAMS`, Einstieg bei Kerzenschluss, Ziel 2R. Ausgeschaltet, zählt in der App nicht in die Summen |
 
-Nicht dabei: `ict_mtf_discretionary` (KI-Entscheidungen lassen sich nicht nachspielen) und `sc_keylevel_sweep` (noch kein Backtest).
+Nicht dabei: `ict_mtf_discretionary` (KI-Entscheidungen lassen sich nicht nachspielen).
 
 - **Ergebnis in R** nach Kosten: je Seite 0,05 % Futures-Gebühr plus halber Spread aus `crypto-costs.js`. Funding fehlt.
 - Ein Trade zählt zu dem Tag (Berliner Zeit), an dem er geschlossen wurde. Offene Trades zählen noch nicht.
