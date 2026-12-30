@@ -46,6 +46,7 @@ function Shell() {
 
   return (
     <div
+      className="sc-shell"
       data-theme={theme}
       style={{
         height: '100vh', minHeight: 600, display: 'grid', gridTemplateRows: '38px 30px 1fr 24px',

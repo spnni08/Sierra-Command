@@ -48,3 +48,18 @@ input { font: inherit; }
     max-height: 100vh;
   }
 }
+
+/* Handy-Ansicht. !important, weil die Layouts als Inline-Styles gesetzt sind. */
+@media (max-width: 768px) {
+  #root { height: 100dvh; }
+  .sc-shell { height: 100dvh !important; min-height: 0 !important; grid-template-rows: 38px 30px minmax(0, 1fr) !important; grid-template-columns: minmax(0, 1fr) !important; }
+  .sc-footer, .sc-hide-mobile { display: none !important; }
+  .sc-split { grid-template-columns: minmax(0, 1fr) !important; flex: none !important; }
+  .sc-page-split { display: flex !important; flex-direction: column; overflow: auto !important; }
+  .sc-page-split > * { flex: none; }
+  .sc-stack { display: flex !important; flex-direction: column; min-width: 0; }
+  .sc-tiles { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: 260px !important; overflow: visible !important; }
+  .sc-chart { flex: none !important; height: 55dvh; }
+  input, select { font-size: 16px !important; }
+  .sc-ticker > div, .sc-ticker > div > div { flex-shrink: 0; white-space: nowrap; }
+}
