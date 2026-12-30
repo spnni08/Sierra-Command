@@ -148,7 +148,7 @@ function createFakeDb({ strategies, tradeRows = [], openRows = [] }) {
 }
 
 describe('handleStatsRoute GET /stats/strategies', () => {
-  const STRATEGIES = [{ id: 'strat-a', name: 'Strategy A', active: 1 }];
+  const STRATEGIES = [{ id: 'crypto_ict_smc', name: 'Strategy A', active: 1 }];
 
   it('400s when ?source is missing or unknown', async () => {
     const env = { DB: createFakeDb({ strategies: STRATEGIES }) };
@@ -181,13 +181,13 @@ describe('handleStatsRoute GET /stats/strategies', () => {
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.rows).toHaveLength(1);
-    expect(data.rows[0]).toMatchObject({ strategyId: 'strat-a', name: 'Strategy A', tradeCount: 0, openCount: 0 });
+    expect(data.rows[0]).toMatchObject({ strategyId: 'crypto_ict_smc', name: 'Strategy A', tradeCount: 0, openCount: 0 });
   });
 
   it('groups trades by strategy_id and computes per-strategy stats', async () => {
     const tradeRows = [
-      { strategy_id: 'strat-a', direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 50, volume: 5, closed_at: '2026-01-01 00:00:00' },
-      { strategy_id: 'strat-a', direction: 'long', entry: 100, sl: 90, tp: 120, pnl: -30, volume: 3, closed_at: '2026-01-02 00:00:00' },
+      { strategy_id: 'crypto_ict_smc', direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 50, volume: 5, closed_at: '2026-01-01 00:00:00' },
+      { strategy_id: 'crypto_ict_smc', direction: 'long', entry: 100, sl: 90, tp: 120, pnl: -30, volume: 3, closed_at: '2026-01-02 00:00:00' },
       { strategy_id: null, direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 999, volume: 1, closed_at: '2026-01-03 00:00:00' },
     ];
     const env = { DB: createFakeDb({ strategies: STRATEGIES, tradeRows, openRows: [] }) };
@@ -201,28 +201,28 @@ describe('handleStatsRoute GET /stats/strategies', () => {
 
   it('flags hasSyntheticDailyCandles only for backtest results on a crypto symbol at the 1d timeframe', async () => {
     const strategies = [
-      { id: 'strat-crypto', name: 'Crypto Strategy', active: 1 },
-      { id: 'strat-forex', name: 'Forex Strategy', active: 1 },
+      { id: 'crypto_ict_smc', name: 'Crypto Strategy', active: 1 },
+      { id: 'ict_sweep_mss', name: 'Forex Strategy', active: 1 },
     ];
     const tradeRows = [
       // Crypto + 1d -> synthetic flat-OHLC daily candle -> flagged.
-      { strategy_id: 'strat-crypto', symbol: 'BTCUSDT', timeframe: '1d', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 50, reason: 'tp', opened_at: '2026-01-01 00:00:00', closed_at: '2026-01-01 00:00:00' },
+      { strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '1d', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 50, reason: 'tp', opened_at: '2026-01-01 00:00:00', closed_at: '2026-01-01 00:00:00' },
       // Forex + 1d -> real Twelve Data OHLC -> NOT flagged, different data quality.
-      { strategy_id: 'strat-forex', symbol: 'EURUSD', timeframe: '1d', direction: 'long', entry: 1.1, sl: 1.09, tp: 1.12, exit_price: 1.11, pnl: 5, reason: 'tp', opened_at: '2026-01-01 00:00:00', closed_at: '2026-01-01 00:00:00' },
+      { strategy_id: 'ict_sweep_mss', symbol: 'EURUSD', timeframe: '1d', direction: 'long', entry: 1.1, sl: 1.09, tp: 1.12, exit_price: 1.11, pnl: 5, reason: 'tp', opened_at: '2026-01-01 00:00:00', closed_at: '2026-01-01 00:00:00' },
     ];
     const env = { DB: createFakeDb({ strategies, tradeRows }) };
     const url = new URL('https://worker.example/stats/strategies?source=backtest');
     const res = await handleStatsRoute(new Request(url), url, env);
     const { data } = await res.json();
 
-    expect(data.rows.find((r) => r.strategyId === 'strat-crypto').hasSyntheticDailyCandles).toBe(true);
-    expect(data.rows.find((r) => r.strategyId === 'strat-forex').hasSyntheticDailyCandles).toBe(false);
+    expect(data.rows.find((r) => r.strategyId === 'crypto_ict_smc').hasSyntheticDailyCandles).toBe(true);
+    expect(data.rows.find((r) => r.strategyId === 'ict_sweep_mss').hasSyntheticDailyCandles).toBe(false);
   });
 
   it('does not flag a crypto symbol on a non-1d timeframe, or any live/demo source', async () => {
-    const strategies = [{ id: 'strat-crypto', name: 'Crypto Strategy', active: 1 }];
+    const strategies = [{ id: 'crypto_ict_smc', name: 'Crypto Strategy', active: 1 }];
     const intradayRows = [
-      { strategy_id: 'strat-crypto', symbol: 'BTCUSDT', timeframe: '4h', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 50, reason: 'tp', opened_at: '2026-01-01 00:00:00', closed_at: '2026-01-01 00:00:00' },
+      { strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '4h', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 50, reason: 'tp', opened_at: '2026-01-01 00:00:00', closed_at: '2026-01-01 00:00:00' },
     ];
     const envBacktest = { DB: createFakeDb({ strategies, tradeRows: intradayRows }) };
     const urlBacktest = new URL('https://worker.example/stats/strategies?source=backtest');
@@ -233,7 +233,7 @@ describe('handleStatsRoute GET /stats/strategies', () => {
     // Same (symbol, timeframe) shape, but a live source -> never flagged
     // (live trades were never simulated on any candle source at all).
     const dailyRows = [
-      { strategy_id: 'strat-crypto', symbol: 'BTCUSDT', timeframe: '1d', direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 50, volume: 5, closed_at: '2026-01-01 00:00:00' },
+      { strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '1d', direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 50, volume: 5, closed_at: '2026-01-01 00:00:00' },
     ];
     const envLive = { DB: createFakeDb({ strategies, tradeRows: dailyRows }) };
     const urlLive = new URL('https://worker.example/stats/strategies?source=live');

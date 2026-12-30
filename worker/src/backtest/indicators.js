@@ -109,7 +109,7 @@ export function bollingerBands(closes, period = 20, mult = 2) {
 /** Bollinger Bands on an EMA basis (rather than SMA) — same stddev envelope
  * math as bollingerBands(), just centered on ema(closes, period) instead of
  * sma(closes, period). Needed by strategies whose Pine source explicitly
- * uses an EMA-based band (e.g. crypto_bb_rsi_trendfilter's tight 0.2-stddev
+ * uses an EMA-based band (e.g. a tight 0.2-stddev
  * trend filter), distinct from the SMA(20,2) mean-reversion bands elsewhere. */
 export function emaBollingerBands(closes, period, mult) {
   const basis = ema(closes, period);

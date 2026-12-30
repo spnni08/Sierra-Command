@@ -6,6 +6,7 @@
 import { berlinRangeUtc, isValidDateStr } from '../lib/berlinDay.js';
 import { computeStrategyStatsRow, groupStrategyStats, normalizeSymbol, sessionGroupLabel } from '../stats/computeStats.js';
 import { sessionOf } from '../lib/sessions.js';
+import { isRegisteredStrategy } from '../strategies/index.js';
 
 // 'demo'/'live' are UI-facing groupings over trades.source's finer-grained
 // values (see schema.sql's CHECK constraint) — 'source' is a filter that
@@ -89,9 +90,10 @@ async function strategiesRoute(url, env) {
   const symbol = url.searchParams.get('symbol') || null;
 
   try {
-    const { results: strategies } = await env.DB.prepare(
+    const { results: allStrategies } = await env.DB.prepare(
       'SELECT id, name, active FROM strategies ORDER BY created_at ASC'
     ).all();
+    const strategies = allStrategies.filter((s) => isRegisteredStrategy(s.id));
 
     let tradeRows;
     let openCounts = new Map();

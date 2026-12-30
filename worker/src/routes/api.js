@@ -11,6 +11,7 @@
 import { signSettingsSession, signAppSession, hashPassword } from '../auth.js';
 import { berlinDayRangeUtc, berlinMonthRangeUtc, berlinDateParts, berlinDayOfMonth, isValidDateStr } from '../lib/berlinDay.js';
 import { SESSION_KEYS } from '../lib/sessions.js';
+import { isRegisteredStrategy } from '../strategies/index.js';
 
 export async function handleApiRoute(request, url, env) {
   const path = url.pathname.replace(/^\/api/, '');
@@ -165,7 +166,7 @@ async function getStrategies(env) {
        ORDER BY s.created_at ASC`
     ).all();
 
-    const data = results.map((row) => ({
+    const data = results.filter((row) => isRegisteredStrategy(row.id)).map((row) => ({
       id: row.id,
       name: row.name,
       asset_classes: parseJsonColumn(row.asset_classes, []),
@@ -294,7 +295,8 @@ async function getBacktestRuns(url, env) {
       stmt = env.DB.prepare('SELECT * FROM backtest_runs ORDER BY created_at DESC');
     }
     const { results } = await stmt.all();
-    return Response.json({ data: results });
+    // Runs of removed strategies stay in D1 but are not listed.
+    return Response.json({ data: results.filter((r) => isRegisteredStrategy(r.strategy_id)) });
   } catch (err) {
     return Response.json({ error: 'db_error', message: err.message }, { status: 500 });
   }

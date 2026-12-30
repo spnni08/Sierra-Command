@@ -1,4 +1,4 @@
-// Signal ingestion for the 26 Sierra Command strategies in
+// Signal ingestion for the Sierra Command strategies in
 // worker/src/strategies/. Mirrors spnni08/tradingview-bot's per-strategy
 // /webhook/<slug> pattern: the strategy is taken from the URL, not a field
 // in the payload, so a misconfigured payload can never get silently routed
@@ -147,7 +147,7 @@ const STRUCTURAL_REJECTION_STATUS = {
 // tpPrice) over the generic %/ATR bracket, per field, independently — a
 // strategy that sends `sl` but not `tp` gets its SL from the payload and
 // its TP computed, not all-or-nothing. `null` in the payload (e.g.
-// crypto_sr_bollinger's stop_loss when its adaptive-stop toggle is off)
+// an adaptive stop_loss that is switched off)
 // counts as "not sent", falling through to the computed value. See this
 // module's header for the per-strategy "where does SL/TP come from" table
 // (also in the PR description).
@@ -279,8 +279,7 @@ async function processWebhook(request, env, strategyKey) {
   // Fan-out: a hit on a fixed-variant key (exit.mode === 'fixed') also opens
   // the paired trailing-SL ("_sl") trade, mirroring WAVESCOUT's "one alert,
   // both variants" behavior — see strategies/index.js's buildRegistry().
-  // crypto_flawless_victory v1 is naturally excluded (base exit.mode is
-  // 'signal'); v2/v3 have no "_sl" pair at all. A direct hit on a "_sl" key
+  // Only exit.mode 'fixed' fans out; a direct hit on a "_sl" key
   // itself never fans out.
   const slKey = `${strategyKey}_sl`;
   const slStrategy = strategy.exit.mode === 'fixed' ? getStrategy(slKey) : null;

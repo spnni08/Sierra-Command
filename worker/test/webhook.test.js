@@ -12,37 +12,23 @@ function postWebhook(strategyKey, body, env, envExtra) {
   return handleWebhookRoute(request, url, { DB: env.DB, ...envExtra });
 }
 
-// crypto_baseline factors: close > ema200, rsi < 35, |emaDist| in [0.5,1.3]%,
-// rsi outside [55,65] — see src/strategies/cryptoBaseline.js. All fields
-// this factor set reads are actually present here, so it both passes
-// structurally AND matches every factor (legacyPassed true) — used where a
-// test wants a "clean" baseline, not to prove anything about the new
-// non-blocking behavior itself (see the dedicated describe block below).
-const baselineLongPayload = {
+// Matches every crypto_ict_smc factor (legacyPassed true) — used where a test
+// wants a "clean" signal, not to prove anything about the non-blocking
+// behavior itself (see the dedicated describe block below).
+const ictSmcLongPayload = {
   symbol: 'BTCUSDT',
   direction: 'long',
   price: 100.8,
   close: 100.8,
-  ema200: 100,
-  rsi: 30,
+  htf_zone_touch: true,
+  confirmations_count: 3,
   volume: 0.02,
 };
 
-// crypto_flawless_victory (v1, signal-only exit — see signalOnlyExit in
-// src/strategies/cryptoFlawlessVictory.js): no SL/TP bracket, no "_sl" pair.
-const flawlessVictoryV1Payload = {
-  symbol: 'ETHUSDT',
-  direction: 'long',
-  price: 2000,
-  bb_buy_trigger: true,
-  version: 'v1',
-  htf_filter_active: false,
-};
-
 describe('webhook fan-out to paired _sl trade', () => {
-  it('a fixed-variant hit (crypto_baseline) creates two signals and two trades', async () => {
+  it('a fixed-variant hit (crypto_ict_smc) creates two signals and two trades', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
@@ -56,7 +42,7 @@ describe('webhook fan-out to paired _sl trade', () => {
 
     expect(env.tables.signals).toHaveLength(2);
     expect(env.tables.signals.map((s) => s.strategy_id).sort()).toEqual(
-      ['crypto_baseline', 'crypto_baseline_sl'].sort()
+      ['crypto_ict_smc', 'crypto_ict_smc_sl'].sort()
     );
     expect(env.tables.signals.every((s) => s.status === 'converted')).toBe(true);
     expect(env.tables.trades).toHaveLength(2);
@@ -65,7 +51,7 @@ describe('webhook fan-out to paired _sl trade', () => {
 
   it('a direct hit on the "_sl" key itself does not fan out (legacy path, single trade)', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline_sl', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc_sl', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
@@ -76,31 +62,19 @@ describe('webhook fan-out to paired _sl trade', () => {
     expect(env.tables.trades[0].exit_mode).toBe('trailing');
   });
 
-  it('crypto_flawless_victory v1 (signal-only exit, no _sl pair) still produces exactly one trade', async () => {
+  it('a removed strategy (alert still active in TradingView) gets a 404 and opens nothing', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_flawless_victory', flawlessVictoryV1Payload, env);
-    const body = await res.json();
+    const res = await postWebhook('crypto_baseline', ictSmcLongPayload, env);
 
-    expect(body.data.accepted).toBe(true);
-    expect(body.data.pairedTrade ?? null).toBeNull();
-    expect(env.tables.signals).toHaveLength(1);
-    expect(env.tables.trades).toHaveLength(1);
-    expect(env.tables.trades[0].strategy_id ?? env.tables.signals[0].strategy_id).toBe('crypto_flawless_victory');
-  });
-
-  it('crypto_flawless_victory_v2 (own key, no _sl pair) does not fan out', async () => {
-    const env = makeEnv();
-    const res = await postWebhook('crypto_flawless_victory_v2', { ...flawlessVictoryV1Payload, version: 'v2' }, env);
-    const body = await res.json();
-
-    expect(body.data.accepted).toBe(true);
-    expect(body.data.pairedTrade ?? null).toBeNull();
-    expect(env.tables.trades).toHaveLength(1);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe('unknown_strategy');
+    expect(env.tables.signals).toHaveLength(0);
+    expect(env.tables.trades).toHaveLength(0);
   });
 
   it('reads payload.timeframe verbatim and stores it on both fan-out trades', async () => {
     const env = makeEnv();
-    await postWebhook('crypto_baseline', { ...baselineLongPayload, timeframe: '240' }, env);
+    await postWebhook('crypto_ict_smc', { ...ictSmcLongPayload, timeframe: '240' }, env);
 
     expect(env.tables.trades).toHaveLength(2);
     // Stored exactly as received ('240', not normalized to '4h' or anything
@@ -110,7 +84,7 @@ describe('webhook fan-out to paired _sl trade', () => {
 
   it('stores NULL (never a guessed value) when payload.timeframe is missing', async () => {
     const env = makeEnv();
-    await postWebhook('crypto_baseline_sl', baselineLongPayload, env); // no timeframe field
+    await postWebhook('crypto_ict_smc_sl', ictSmcLongPayload, env); // no timeframe field
 
     expect(env.tables.trades).toHaveLength(1);
     expect(env.tables.trades[0].timeframe).toBeNull();
@@ -121,11 +95,11 @@ describe('webhook fan-out to paired _sl trade', () => {
 describe('factor evaluation no longer blocks a trade (2026-09-25 decision)', () => {
   it('a structurally valid signal still opens a trade even when a factor fails', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', { ...baselineLongPayload, rsi: 50 }, env); // fails rsi_pullback_trigger
+    const res = await postWebhook('crypto_ict_smc', { ...ictSmcLongPayload, confirmations_count: 1 }, env); // fails min_confirmations
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
-    expect(body.data.failed).toContain('rsi_pullback_trigger');
+    expect(body.data.failed).toContain('min_confirmations');
     expect(body.data.legacyPassed).toBe(false); // the OLD hard-AND result would have rejected this
     expect(body.data.trade).toBeTruthy(); // but a trade opens anyway — Pine already gated it
     expect(env.tables.trades.length).toBeGreaterThan(0);
@@ -134,35 +108,34 @@ describe('factor evaluation no longer blocks a trade (2026-09-25 decision)', () 
 
   it('a factor whose declared fields are absent from the payload lands in `missing`, not `failed`', async () => {
     const env = makeEnv();
-    // crypto_sr_bollinger's band_bounce_trigger needs low/high, which this
-    // payload never sends (matches the real tradingview-bot Pine payload
-    // shape — see worker/src/contracts/crypto_sr_bollinger.schema.json).
+    // crypto_ict_smc's htf_zone_touch is never sent by the real Pine payload
+    // (see worker/src/contracts/crypto_ict_smc.schema.json).
     const res = await postWebhook(
-      'crypto_sr_bollinger',
-      { symbol: 'BTCUSDT', direction: 'long', price: 110600, ema200: 109800, bb_lower: 110500, bb_upper: 112000 },
+      'crypto_ict_smc',
+      { symbol: 'BTCUSDT', direction: 'long', price: 110600, confirmations_count: 3 },
       env
     );
     const body = await res.json();
 
     expect(body.data.accepted).toBe(true);
-    expect(body.data.failed).not.toContain('band_bounce_trigger');
-    expect(body.data.missing.map((m) => m.name)).toContain('band_bounce_trigger');
+    expect(body.data.failed).not.toContain('htf_zone_touch');
+    expect(body.data.missing.map((m) => m.name)).toContain('htf_zone_touch');
     expect(body.data.trade).toBeTruthy(); // still opens — missing telemetry, not a block
   });
 
   it('logs a "Payload-Feld ... fehlt" warning once per (strategy, field) per day, not on every call', async () => {
     const env = makeEnv();
-    const payload = { symbol: 'BTCUSDT', direction: 'long', price: 110600, ema200: 109800, bb_lower: 110500, bb_upper: 112000 };
-    await postWebhook('crypto_sr_bollinger', payload, env);
-    await postWebhook('crypto_sr_bollinger', payload, env);
+    const payload = { symbol: 'BTCUSDT', direction: 'long', price: 110600, confirmations_count: 3 };
+    await postWebhook('crypto_ict_smc', payload, env);
+    await postWebhook('crypto_ict_smc', payload, env);
 
-    const warnings = env.tables.activity_log.filter((r) => r.message.includes('Payload-Feld "low" fehlt'));
+    const warnings = env.tables.activity_log.filter((r) => r.message.includes('Payload-Feld "htf_zone_touch" fehlt'));
     expect(warnings).toHaveLength(1);
   });
 
   it('structural invalidity (missing symbol) is still rejected outright — no signal, no trade', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', { ...baselineLongPayload, symbol: undefined }, env);
+    const res = await postWebhook('crypto_ict_smc', { ...ictSmcLongPayload, symbol: undefined }, env);
 
     expect(res.status).toBe(400);
     const body = await res.json();
@@ -173,7 +146,7 @@ describe('factor evaluation no longer blocks a trade (2026-09-25 decision)', () 
 
   it('structural invalidity (price <= 0) is rejected outright', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', { ...baselineLongPayload, price: 0, close: 0 }, env);
+    const res = await postWebhook('crypto_ict_smc', { ...ictSmcLongPayload, price: 0, close: 0 }, env);
 
     expect(res.status).toBe(400);
     const body = await res.json();
@@ -183,7 +156,7 @@ describe('factor evaluation no longer blocks a trade (2026-09-25 decision)', () 
 
   it('is_test payloads are accepted-but-ignored (no signal, no trade, HTTP 200)', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', { ...baselineLongPayload, is_test: 1 }, env);
+    const res = await postWebhook('crypto_ict_smc', { ...ictSmcLongPayload, is_test: 1 }, env);
 
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -194,7 +167,7 @@ describe('factor evaluation no longer blocks a trade (2026-09-25 decision)', () 
 
   it('is_test: 0 (the live-signal convention every Pine script uses) is processed normally', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', { ...baselineLongPayload, is_test: 0 }, env);
+    const res = await postWebhook('crypto_ict_smc', { ...ictSmcLongPayload, is_test: 0 }, env);
     const body = await res.json();
     expect(body.data.accepted).toBe(true);
     expect(env.tables.trades.length).toBeGreaterThan(0);
@@ -215,10 +188,10 @@ describe('SL/TP resolution prefers the payload over the computed bracket', () =>
     expect(body.data.trade.tp).toBe(112800);
   });
 
-  it('uses payload.stop_loss when present and non-null (crypto_sr_bollinger\'s adaptive-stop field)', async () => {
+  it('uses payload.stop_loss when present and non-null', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_sr_bollinger', {
-      symbol: 'BTCUSDT', direction: 'long', price: 110600, ema200: 109800,
+    const res = await postWebhook('crypto_ict_smc', {
+      symbol: 'BTCUSDT', direction: 'long', price: 110600,
       stop_loss: 109900,
     }, env);
     const body = await res.json();
@@ -227,8 +200,8 @@ describe('SL/TP resolution prefers the payload over the computed bracket', () =>
 
   it('falls back to the computed bracket when the payload\'s stop_loss is explicitly null', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_sr_bollinger', {
-      symbol: 'BTCUSDT', direction: 'long', price: 110600, ema200: 109800,
+    const res = await postWebhook('crypto_ict_smc', {
+      symbol: 'BTCUSDT', direction: 'long', price: 110600,
       stop_loss: null,
     }, env);
     const body = await res.json();
@@ -238,9 +211,8 @@ describe('SL/TP resolution prefers the payload over the computed bracket', () =>
 
   it('falls back to the computed bracket when the strategy sends no SL/TP field at all', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_orderflow_breakout', {
+    const res = await postWebhook('crypto_ict_smc', {
       symbol: 'BTCUSDT', direction: 'long', price: 111500,
-      range_high: 111300, candle_volume: 2200, avg_volume: 1000, ema200: 109800,
     }, env);
     const body = await res.json();
     expect(body.data.trade.sl).toBeCloseTo(111500 - 111500 * 0.01, 5);
@@ -250,7 +222,7 @@ describe('SL/TP resolution prefers the payload over the computed bracket', () =>
 describe('webhook secret check', () => {
   it('with WEBHOOK_SECRET set but WEBHOOK_SECRET_ENFORCED unset, a missing secret only logs a warning and still processes the webhook', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env, { WEBHOOK_SECRET: 'correct-secret' });
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env, { WEBHOOK_SECRET: 'correct-secret' });
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -262,7 +234,7 @@ describe('webhook secret check', () => {
 
   it('with WEBHOOK_SECRET_ENFORCED=true, a missing secret is rejected with 401 and no signal/trade is written', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env, {
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env, {
       WEBHOOK_SECRET: 'correct-secret',
       WEBHOOK_SECRET_ENFORCED: 'true',
     });
@@ -277,8 +249,8 @@ describe('webhook secret check', () => {
   it('with WEBHOOK_SECRET_ENFORCED=true, a wrong secret is rejected with 401', async () => {
     const env = makeEnv();
     const res = await postWebhook(
-      'crypto_baseline',
-      { ...baselineLongPayload, secret: 'wrong-value' },
+      'crypto_ict_smc',
+      { ...ictSmcLongPayload, secret: 'wrong-value' },
       env,
       { WEBHOOK_SECRET: 'correct-secret', WEBHOOK_SECRET_ENFORCED: 'true' }
     );
@@ -293,8 +265,8 @@ describe('webhook secret check', () => {
   it('with WEBHOOK_SECRET_ENFORCED=true, the correct secret is accepted and the webhook processes normally', async () => {
     const env = makeEnv();
     const res = await postWebhook(
-      'crypto_baseline',
-      { ...baselineLongPayload, secret: 'correct-secret' },
+      'crypto_ict_smc',
+      { ...ictSmcLongPayload, secret: 'correct-secret' },
       env,
       { WEBHOOK_SECRET: 'correct-secret', WEBHOOK_SECRET_ENFORCED: 'true' }
     );
@@ -308,7 +280,7 @@ describe('webhook secret check', () => {
 
   it('with no WEBHOOK_SECRET configured, requests are accepted exactly as before (no secret concept at all)', async () => {
     const env = makeEnv();
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -318,12 +290,12 @@ describe('webhook secret check', () => {
 
   it('records the caller\'s User-Agent and CF-Connecting-IP on every webhook-triggered log row', async () => {
     const env = makeEnv();
-    const url = new URL('https://worker.test/webhook/crypto_baseline');
+    const url = new URL('https://worker.test/webhook/crypto_ict_smc');
     await handleWebhookRoute(
       new Request(url, {
         method: 'POST',
         headers: { 'User-Agent': 'TradingView-Webhook', 'CF-Connecting-IP': '203.0.113.42' },
-        body: JSON.stringify(baselineLongPayload),
+        body: JSON.stringify(ictSmcLongPayload),
       }),
       url,
       { DB: env.DB }
@@ -448,7 +420,7 @@ describe('exit_mode CHECK-constraint bucketing (dbExitMode) — a latent bug aff
 describe('risk engine blocks a trade but keeps the signal accepted', () => {
   it('global auto-trading switch off: signal accepted, no trade, clear activity_log reason', async () => {
     const env = makeEnv({ app_settings: [{ key: 'auto_trading_enabled', value: 'false' }] });
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -464,8 +436,8 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
 
   it('per-strategy inactive flag blocks only that strategy', async () => {
     const env = makeEnv();
-    env.tables.strategies.find((s) => s.id === 'crypto_baseline').active = 0;
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    env.tables.strategies.find((s) => s.id === 'crypto_ict_smc').active = 0;
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(body.data.riskBlocked).toBe(true);
@@ -476,13 +448,12 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
   it('max open positions: a base+"(SL)" pair counts as ONE position', async () => {
     const env = makeEnv({ app_settings: [{ key: 'max_open_positions', value: '1' }] });
     // First call opens the pair (1 position) and fills the limit.
-    await postWebhook('crypto_baseline', baselineLongPayload, env);
+    await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     expect(env.tables.trades).toHaveLength(2);
 
     // Second call should now be blocked — the pair already counts as 1/1.
-    const res = await postWebhook('crypto_orderflow_breakout', {
+    const res = await postWebhook('crypto_ict_smc', {
       symbol: 'ETHUSDT', direction: 'long', price: 3000,
-      range_high: 2990, candle_volume: 2000, avg_volume: 1000, ema200: 2900,
     }, env);
     const body = await res.json();
 
@@ -496,7 +467,7 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
     const nowSql = new Date().toISOString().replace('T', ' ').slice(0, 19);
     env.tables.trades.push({ id: 'trd-prior', status: 'closed', pnl: -150, closed_at: nowSql, symbol: 'BTCUSDT' });
 
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(body.data.riskBlocked).toBe(true);
@@ -513,7 +484,7 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
         { key: 'trading_hours_end_utc', value: String(closedWindowEnd) },
       ],
     });
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(body.data.riskBlocked).toBe(true);
@@ -525,9 +496,9 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
     // A session guaranteed not to be the current one — sessionOf() never
     // returns 'outside' and a real session simultaneously, so restricting
     // to a single, deliberately-wrong key always blocks.
-    env.tables.strategy_settings.find((s) => s.strategy_id === 'crypto_baseline').session_filter =
+    env.tables.strategy_settings.find((s) => s.strategy_id === 'crypto_ict_smc').session_filter =
       JSON.stringify(['__never_current__']);
-    const res = await postWebhook('crypto_baseline', baselineLongPayload, env);
+    const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();
 
     expect(body.data.riskBlocked).toBe(true);

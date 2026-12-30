@@ -216,18 +216,7 @@ export function createFakeD1(overrides = {}) {
   // strategy or a session filter overrides the row directly via
   // `tables.strategies`/`tables.strategy_settings`.
   const KNOWN_STRATEGY_IDS = [
-    'crypto_baseline', 'crypto_baseline_sl',
-    'crypto_sr_volume', 'crypto_sr_volume_sl',
-    'crypto_orderflow_breakout', 'crypto_orderflow_breakout_sl',
-    'crypto_ichimoku_breakout', 'crypto_ichimoku_breakout_sl',
-    'crypto_sr_bollinger', 'crypto_sr_bollinger_sl',
-    'crypto_sr_exclusion', 'crypto_sr_exclusion_sl',
     'crypto_ict_smc', 'crypto_ict_smc_sl',
-    'crypto_flawless_victory', 'crypto_flawless_victory_sl',
-    'crypto_flawless_victory_v2', 'crypto_flawless_victory_v3',
-    'crypto_mfi_engulfing', 'crypto_mfi_engulfing_sl',
-    'crypto_holy_grail_adx_sma_bb', 'crypto_holy_grail_adx_sma_bb_sl',
-    'crypto_bb_rsi_trendfilter', 'crypto_bb_rsi_trendfilter_sl',
     'ict_sweep_mss', 'ict_sweep_mss_sl',
     'sc_keylevel_sweep',
     'ict_mtf_discretionary',

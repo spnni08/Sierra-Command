@@ -16,9 +16,7 @@
 // state as the simulated trades "open", and (b) the current wall-clock hour
 // (trading-hours rule) and Europe/Berlin session (session-filter rule) at
 // the moment this script runs. Strategies with no reported delivered-count
-// in this conversation (crypto_baseline, crypto_sr_exclusion,
-// crypto_flawless_victory/_v2/_v3, crypto_mfi_engulfing, ict_sweep_mss/_sl,
-// sc_keylevel_sweep) are not simulated — there is no count to replay.
+// are not simulated — there is no count to replay.
 //
 // Settings used: schema.sql's own seed defaults (app_settings all-default,
 // every strategy active=1, session_filter='[]') — this is "the currently
@@ -37,13 +35,7 @@ const fixturesDir = path.join(here, '..', 'test', 'fixtures');
 // strategyId -> delivered count, exactly as reported in the 17.-25.09.
 // TradingView-alert-log summary this conversation was given.
 const DELIVERED_COUNTS = {
-  crypto_sr_bollinger: 151,
   crypto_ict_smc: 170,
-  crypto_bb_rsi_trendfilter: 91,
-  crypto_holy_grail_adx_sma_bb: 49,
-  crypto_sr_volume: 20,
-  crypto_orderflow_breakout: 133,
-  crypto_ichimoku_breakout: 158,
 };
 
 function loadFixture(strategyId) {

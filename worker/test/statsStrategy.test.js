@@ -119,7 +119,7 @@ function createFakeDb({ strategy, tradeRows = [], openRows = [] }) {
   };
 }
 
-const STRATEGY = { id: 'strat-a', name: 'Strategy A', active: 1 };
+const STRATEGY = { id: 'crypto_ict_smc', name: 'Strategy A', active: 1 };
 
 function callDetail(env, strategyId, query) {
   const url = new URL(`https://worker.example/stats/strategy/${strategyId}${query ? `?${query}` : ''}`);
@@ -135,20 +135,20 @@ describe('GET /stats/strategy/:id', () => {
 
   it('400s when ?source is missing or invalid', async () => {
     const env = { DB: createFakeDb({ strategy: STRATEGY }) };
-    const res = await callDetail(env, 'strat-a', '');
+    const res = await callDetail(env, 'crypto_ict_smc', '');
     expect(res.status).toBe(400);
   });
 
   it('groups backtest trades by asset, session, and the asset x session combination', async () => {
     const tradeRows = [
       // 13:00 UTC on a June day -> London/NY Overlap (verified in sessions.test.js).
-      { id: 't1', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, reason: 'tp', opened_at: '2026-06-02 13:00:00', closed_at: '2026-06-02 14:00:00' },
-      { id: 't2', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 90, pnl: -10, reason: 'sl', opened_at: '2026-06-02 13:30:00', closed_at: '2026-06-02 14:30:00' },
+      { id: 't1', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, reason: 'tp', opened_at: '2026-06-02 13:00:00', closed_at: '2026-06-02 14:00:00' },
+      { id: 't2', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 90, pnl: -10, reason: 'sl', opened_at: '2026-06-02 13:30:00', closed_at: '2026-06-02 14:30:00' },
       // 00:00 UTC -> Asia.
-      { id: 't3', strategy_id: 'strat-a', symbol: 'ETHUSDT', timeframe: '1h', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, reason: 'tp', opened_at: '2026-06-02 00:00:00', closed_at: '2026-06-02 01:00:00' },
+      { id: 't3', strategy_id: 'crypto_ict_smc', symbol: 'ETHUSDT', timeframe: '1h', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, reason: 'tp', opened_at: '2026-06-02 00:00:00', closed_at: '2026-06-02 01:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest&range=all');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest&range=all');
     expect(res.status).toBe(200);
     const { data } = await res.json();
 
@@ -163,11 +163,11 @@ describe('GET /stats/strategy/:id', () => {
 
   it('normalizes symbol spellings when grouping (does not fragment byAsset)', async () => {
     const tradeRows = [
-      { id: 't1', strategy_id: 'strat-a', symbol: 'EUR_USD', timeframe: '4h', direction: 'long', entry: 1, sl: 0.99, tp: 1.02, exit_price: 1.01, pnl: 10, opened_at: '2026-06-02 13:00:00', closed_at: '2026-01-01 01:00:00' },
-      { id: 't2', strategy_id: 'strat-a', symbol: 'EUR/USD', timeframe: '4h', direction: 'long', entry: 1, sl: 0.99, tp: 1.02, exit_price: 1.01, pnl: 5, opened_at: '2026-06-02 13:15:00', closed_at: '2026-01-02 01:00:00' },
+      { id: 't1', strategy_id: 'crypto_ict_smc', symbol: 'EUR_USD', timeframe: '4h', direction: 'long', entry: 1, sl: 0.99, tp: 1.02, exit_price: 1.01, pnl: 10, opened_at: '2026-06-02 13:00:00', closed_at: '2026-01-01 01:00:00' },
+      { id: 't2', strategy_id: 'crypto_ict_smc', symbol: 'EUR/USD', timeframe: '4h', direction: 'long', entry: 1, sl: 0.99, tp: 1.02, exit_price: 1.01, pnl: 5, opened_at: '2026-06-02 13:15:00', closed_at: '2026-01-02 01:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest');
     const { data } = await res.json();
 
     // Both rows are the same asset (EURUSD) once normalized, despite
@@ -182,10 +182,10 @@ describe('GET /stats/strategy/:id', () => {
 
   it('groups a 1d-timeframe backtest trade under "–", never a real session', async () => {
     const tradeRows = [
-      { id: 't1', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '1d', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, reason: 'tp', opened_at: '2026-06-02 13:00:00', closed_at: '2026-06-03 00:00:00' },
+      { id: 't1', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '1d', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, reason: 'tp', opened_at: '2026-06-02 13:00:00', closed_at: '2026-06-03 00:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest&tradesLimit=10');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest&tradesLimit=10');
     const { data } = await res.json();
 
     expect(data.bySession).toHaveLength(1);
@@ -198,17 +198,17 @@ describe('GET /stats/strategy/:id', () => {
     // 9 trades on BTCUSDT (London/NY Overlap, below threshold) vs 10 trades
     // on ETHUSDT (Asia, qualifies).
     const belowThreshold = Array.from({ length: 9 }, (_, i) => ({
-      id: `b${i}`, strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long',
+      id: `b${i}`, strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long',
       entry: 100, sl: 90, tp: 120, exit_price: 120, pnl: 20,
       opened_at: `2026-06-${String(i + 1).padStart(2, '0')} 13:00:00`, closed_at: `2026-06-${String(i + 1).padStart(2, '0')} 14:00:00`,
     }));
     const atThreshold = Array.from({ length: 10 }, (_, i) => ({
-      id: `e${i}`, strategy_id: 'strat-a', symbol: 'ETHUSDT', timeframe: '1h', direction: 'long',
+      id: `e${i}`, strategy_id: 'crypto_ict_smc', symbol: 'ETHUSDT', timeframe: '1h', direction: 'long',
       entry: 100, sl: 90, tp: 120, exit_price: 105, pnl: 5,
       opened_at: `2026-07-${String(i + 1).padStart(2, '0')} 00:00:00`, closed_at: `2026-07-${String(i + 1).padStart(2, '0')} 01:00:00`,
     }));
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows: [...belowThreshold, ...atThreshold] }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest');
     const { data } = await res.json();
 
     expect(data.bestCombo).not.toBeNull();
@@ -219,23 +219,23 @@ describe('GET /stats/strategy/:id', () => {
 
   it('bestCombo is null when no combination reaches the 10-trade threshold', async () => {
     const tradeRows = [
-      { id: 't1', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 13:00:00', closed_at: '2026-01-01 01:00:00' },
+      { id: 't1', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 13:00:00', closed_at: '2026-01-01 01:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest');
     const { data } = await res.json();
     expect(data.bestCombo).toBeNull();
   });
 
   it('paginates and filters the trades sub-list by normalized asset/session without touching the groupings', async () => {
     const tradeRows = [
-      { id: 't1', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 13:00:00', closed_at: '2026-01-03 00:00:00' },
-      { id: 't2', strategy_id: 'strat-a', symbol: 'ETHUSDT', timeframe: '1h', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 00:00:00', closed_at: '2026-01-02 00:00:00' },
-      { id: 't3', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 90, pnl: -10, opened_at: '2026-06-02 13:15:00', closed_at: '2026-01-01 00:00:00' },
+      { id: 't1', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 13:00:00', closed_at: '2026-01-03 00:00:00' },
+      { id: 't2', strategy_id: 'crypto_ict_smc', symbol: 'ETHUSDT', timeframe: '1h', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 00:00:00', closed_at: '2026-01-02 00:00:00' },
+      { id: 't3', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 90, pnl: -10, opened_at: '2026-06-02 13:15:00', closed_at: '2026-01-01 00:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
     const query = `source=backtest&tradeSymbol=BTCUSDT&tradeSession=${encodeURIComponent('London/NY Overlap')}&tradesLimit=1&tradesOffset=0&tradesSort=closedAt&tradesDir=asc`;
-    const res = await callDetail(env, 'strat-a', query);
+    const res = await callDetail(env, 'crypto_ict_smc', query);
     const { data } = await res.json();
 
     // Groupings still reflect ALL 3 trades, not just the filtered slice.
@@ -250,12 +250,12 @@ describe('GET /stats/strategy/:id', () => {
   it('filters the trades sub-list by tradeWeekend', async () => {
     const tradeRows = [
       // 2026-03-28 is a Saturday.
-      { id: 'weekend', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-03-28 12:00:00', closed_at: '2026-03-28 13:00:00' },
+      { id: 'weekend', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-03-28 12:00:00', closed_at: '2026-03-28 13:00:00' },
       // 2026-06-02 is a Tuesday.
-      { id: 'weekday', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 12:00:00', closed_at: '2026-06-02 13:00:00' },
+      { id: 'weekday', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 12:00:00', closed_at: '2026-06-02 13:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest&tradeWeekend=true&tradesLimit=10');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest&tradeWeekend=true&tradesLimit=10');
     const { data } = await res.json();
 
     expect(data.trades.total).toBe(1);
@@ -265,20 +265,20 @@ describe('GET /stats/strategy/:id', () => {
 
   it('every trade row also carries isWeekend even without the filter applied', async () => {
     const tradeRows = [
-      { id: 'weekday', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 12:00:00', closed_at: '2026-06-02 13:00:00' },
+      { id: 'weekday', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: '15m', direction: 'long', entry: 100, sl: 90, tp: 120, exit_price: 110, pnl: 10, opened_at: '2026-06-02 12:00:00', closed_at: '2026-06-02 13:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows }) };
-    const res = await callDetail(env, 'strat-a', 'source=backtest&tradesLimit=10');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=backtest&tradesLimit=10');
     const { data } = await res.json();
     expect(data.trades.rows[0].isWeekend).toBe(false);
   });
 
   it('reason stays null (never guessed) for live/demo trades, and a missing (non-1d) timeframe still gets a real session', async () => {
     const tradeRows = [
-      { id: 't1', strategy_id: 'strat-a', symbol: 'BTCUSDT', timeframe: null, direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 10, volume: 1, opened_at: '2026-06-02 00:00:00', closed_at: '2026-06-02 01:00:00' },
+      { id: 't1', strategy_id: 'crypto_ict_smc', symbol: 'BTCUSDT', timeframe: null, direction: 'long', entry: 100, sl: 90, tp: 120, pnl: 10, volume: 1, opened_at: '2026-06-02 00:00:00', closed_at: '2026-06-02 01:00:00' },
     ];
     const env = { DB: createFakeDb({ strategy: STRATEGY, tradeRows, openRows: [] }) };
-    const res = await callDetail(env, 'strat-a', 'source=live&tradesLimit=10');
+    const res = await callDetail(env, 'crypto_ict_smc', 'source=live&tradesLimit=10');
     const { data } = await res.json();
     expect(data.trades.rows[0].reason).toBeNull();
     // Missing timeframe is 'unbekannt', not '1d' -> sessionOf() still runs.

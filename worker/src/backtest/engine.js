@@ -5,9 +5,7 @@
 // backtest_runs row.
 //
 // Only strategies with a real indicator adapter (see ./adapters.js) can run
-// — see that file's comment for why the other WAVESCOUT strategies aren't
-// backtestable yet (their factors gate on Pine-side semantic flags, not
-// plain OHLC-derived indicators, and CoinGecko's free OHLC has no volume).
+// — see that file's comment for why the others aren't backtestable here.
 import { getStrategy } from '../strategies/index.js';
 import { getAdapter, PARTIAL_ADAPTERS, ADAPTER_WARMUP_BARS, checkAdapterConstraint } from './adapters.js';
 import { fetchHistoricalCandles, assetClassFor, REAL_OHLC_STRATEGY_IDS, cryptoOhlcTimeframeForRange } from './candles.js';
@@ -18,8 +16,7 @@ import { atr as computeAtr } from './indicators.js';
 import { halfSpreadPrice as oandaHalfSpread } from '../simulation/oanda-costs.js';
 import { halfSpreadPrice as cryptoHalfSpread, takerFee as cryptoTakerFee } from '../simulation/crypto-costs.js';
 
-// crypto_baseline's slowest indicator is EMA200 — bars before that have no
-// signal. Default warmup for every adapter except the ones in
+// Sized for EMA200, which has no value before 200 bars. Default warmup for every adapter except the ones in
 // ADAPTER_WARMUP_BARS (adapters.js) — those are sourced from /ohlc's much
 // shorter real-candle series (see candles.js's fetchCryptoRealOhlcCandles)
 // and would otherwise permanently fail insufficient_candle_history however
@@ -99,7 +96,7 @@ export async function runBacktest({ strategyId, symbol, start, end }, env) {
       error: 'no_indicator_adapter',
       strategyId,
       message:
-        'This strategy needs data or structure this backtest engine cannot derive: real candlestick body/wick patterns, true Volume Profile, or ICT/SMC swing structure. See adapters.js\'s header comment for the exact reason per strategy.',
+        'This strategy needs data or structure this backtest engine cannot derive: 5-minute candles, tick data, or AI-derived factors. See adapters.js\'s header comment for the exact reason per strategy.',
     };
   }
 
@@ -215,7 +212,7 @@ export async function runBacktest({ strategyId, symbol, start, end }, env) {
     const candle = candles[i];
 
     if (open && strategy.exit.mode === 'signal') {
-      // Signal-only exit mode (e.g. crypto_flawless_victory v1): no SL/TP
+      // Signal-only exit mode: no SL/TP
       // at all — the ONLY way out is the adapter's close signal firing.
       // pyramiding=0 semantics fall out for free here: while `open` is
       // truthy this loop iteration never reaches the entry-signal block
@@ -236,7 +233,7 @@ export async function runBacktest({ strategyId, symbol, start, end }, env) {
     }
 
     if (open && strategy.exit.mode === 'signal_or_sltp') {
-      // Racing exit mode (e.g. crypto_flawless_victory v2/v3): a standing
+      // Racing exit mode: a standing
       // fixed SL/TP bracket runs in parallel with the signal close on every
       // bar a position is open — in Pine, strategy.exit()'s stop/limit is a
       // broker-emulator order checked against the bar's actual intrabar
