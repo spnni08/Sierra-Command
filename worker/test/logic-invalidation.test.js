@@ -45,10 +45,10 @@ describe('generateInvalidationSql', () => {
     expect((sql.match(/DELETE FROM backtest_trades/g) || []).length).toBe(1);
     expect((sql.match(/DELETE FROM backtest_runs/g) || []).length).toBe(1);
     expect((sql.match(/INSERT INTO strategy_logic_versions/g) || []).length).toBe(1);
-    // no_indicator_adapter strategies (e.g. sc_keylevel_sweep) are never
+    // no_indicator_adapter strategies (e.g. orderflow_setup1) are never
     // in ADAPTERS and must never appear here — they can't have
     // backtest_runs, so there is nothing for them to invalidate.
-    expect(sql).not.toContain('sc_keylevel_sweep');
+    expect(sql).not.toContain('orderflow_setup1');
   });
 
   it('covers every strategy actually registered in ADAPTERS, in one call', () => {

@@ -2,7 +2,7 @@
 // über dem eigenen VPOC. Die vollständigen Regeln samt Startwerten stehen in
 // backtest/orderflow/setup1.js, das Backtest-Ergebnis in docs/orderflow-setup1.md.
 //
-// Wie sc_keylevel_sweep ist diese Datei nur der Vertrag für den Webhook: Zone,
+// Diese Datei ist nur der Vertrag für den Webhook: Zone,
 // Delta und VPOC berechnet der Absender, hier werden seine Ergebnisse als
 // Faktoren protokolliert. Es gibt noch keinen Absender. Der Worker selbst kann
 // kein Live-Delta holen, weil Binance Cloudflare-IPs blockiert.

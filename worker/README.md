@@ -35,7 +35,7 @@ account from WAVESCOUT (so D1's daily quota isn't shared).
 
 Signal ingestion for the strategies registered in `src/strategies/index.js`:
 `crypto_ict_smc`, `ict_sweep_mss` (each with a trailing-SL `_sl` key),
-`ict_mtf_discretionary`, `sc_keylevel_sweep` and `orderflow_setup1`. Point a
+`ict_mtf_discretionary` and `orderflow_setup1`. Point a
 TradingView alert at `/webhook/<strategy-id>` with a JSON payload (`symbol`,
 `direction`, `price`/`close`, and whatever fields that strategy's factor
 checks read). Any other id, including the WAVESCOUT strategies removed on

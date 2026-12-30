@@ -218,7 +218,7 @@ export function createFakeD1(overrides = {}) {
   const KNOWN_STRATEGY_IDS = [
     'crypto_ict_smc', 'crypto_ict_smc_sl',
     'ict_sweep_mss', 'ict_sweep_mss_sl',
-    'sc_keylevel_sweep',
+    'orderflow_setup1',
     'ict_mtf_discretionary',
   ];
   for (const id of KNOWN_STRATEGY_IDS) {
