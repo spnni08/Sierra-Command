@@ -98,12 +98,12 @@ export const INITIAL_STRATEGIES = [
 ];
 
 export const MULTI_CHART_TILES = [
-  { sym: 'BTCUSD', label: 'BTC/USD', tf: 'M15', price: '64.812,50', badge: { text: 'LONG 0,40', kind: 'active' }, n: 72, strategy: 'MOMENTUM-M7 · 5/7', factors: 5, conf: 71 },
-  { sym: 'ETHUSD', label: 'ETH/USD', tf: 'M15', price: '3.184,20', badge: { text: 'FLAT', kind: 'flat' }, n: 72, strategy: 'MEAN-REV-3 · 3/7', factors: 3, conf: 38 },
-  { sym: 'SOLUSD', label: 'SOL/USD', tf: 'M5', price: '168,42', badge: { text: 'SHORT 12', kind: 'active' }, n: 80, strategy: 'BREAKOUT-V2 · 6/7', factors: 6, conf: 84 },
-  { sym: 'EURUSD', label: 'EUR/USD', tf: 'M30', price: '1,08423', badge: { text: 'FLAT', kind: 'flat' }, n: 72, strategy: 'SESSION-FX · 2/7', factors: 2, conf: 21 },
-  { sym: 'SPX500', label: 'S&P 500', tf: 'H1', price: '5.482,10', badge: { text: 'LONG 1,0', kind: 'active' }, n: 64, strategy: 'TREND-FOLLOW · 4/7', factors: 4, conf: 57 },
-  { sym: 'NAS100', label: 'NAS 100', tf: 'H1', price: '19.240,75', badge: { text: 'BEOBACHTUNG', kind: 'flat' }, n: 64, strategy: 'GAP-REVERSAL · 5/7', factors: 5, conf: 66 },
+  { sym: 'BTCUSD', label: 'BTC/USD', tf: 'M15', price: '—', badge: { text: '—', kind: 'flat' }, n: 72, strategy: '—', factors: 0, conf: '—' },
+  { sym: 'ETHUSD', label: 'ETH/USD', tf: 'M15', price: '—', badge: { text: '—', kind: 'flat' }, n: 72, strategy: '—', factors: 0, conf: '—' },
+  { sym: 'SOLUSD', label: 'SOL/USD', tf: 'M5', price: '—', badge: { text: '—', kind: 'flat' }, n: 80, strategy: '—', factors: 0, conf: '—' },
+  { sym: 'EURUSD', label: 'EUR/USD', tf: 'M30', price: '—', badge: { text: '—', kind: 'flat' }, n: 72, strategy: '—', factors: 0, conf: '—' },
+  { sym: 'SPX500', label: 'S&P 500', tf: 'H1', price: '—', badge: { text: '—', kind: 'flat' }, n: 64, strategy: '—', factors: 0, conf: '—' },
+  { sym: 'NAS100', label: 'NAS 100', tf: 'H1', price: '—', badge: { text: '—', kind: 'flat' }, n: 64, strategy: '—', factors: 0, conf: '—' },
 ];
 
 export const BOT_ACTIVITY = [

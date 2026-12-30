@@ -312,8 +312,8 @@ export default function ProTerminal() {
   const selectedWasInvalidated = !manualRun && !hasStoredRunForSelected && !!selectedLogicVersion?.last_invalidated_at;
 
   return (
-    <div style={{ height: '100%', display: 'grid', gridTemplateColumns: dense ? '1fr 340px' : '1fr 300px', gap: 1, background: 'var(--line)', minHeight: 0 }}>
-      <div style={{ display: 'grid', gridTemplateRows: '1fr auto', gap: 1, background: 'var(--line)', minHeight: 0 }}>
+    <div className="sc-page-split" style={{ height: '100%', display: 'grid', gridTemplateColumns: dense ? '1fr 340px' : '1fr 300px', gap: 1, background: 'var(--line)', minHeight: 0 }}>
+      <div className="sc-stack" style={{ display: 'grid', gridTemplateRows: '1fr auto', gap: 1, background: 'var(--line)', minHeight: 0 }}>
 
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', flexWrap: 'wrap' }}>
@@ -345,7 +345,7 @@ export default function ProTerminal() {
               </div>
             )}
           </div>
-          <div style={{ flex: 1, minHeight: 0, background: 'var(--chart)' }}>
+          <div className="sc-chart" style={{ flex: 1, minHeight: 0, background: 'var(--chart)' }}>
             <TradingViewWidget symbol={activeSym} interval={activeTf} />
           </div>
           {/* The free TradingView embed can't render TP/SL lines on the chart itself
