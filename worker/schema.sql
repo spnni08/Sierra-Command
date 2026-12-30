@@ -507,7 +507,14 @@ INSERT OR IGNORE INTO strategies (id, name, asset_classes, active, factor_defini
   -- (AI-derived factors cannot be replayed on historical candles alone).
   ('ict_mtf_discretionary', 'ICT MTF (Diskretionär)', '["BTCUSDT","ETHUSDT","SOLUSDT"]', 1,
     '{"factors":["bias_1h4h","bos_ms_15m","fvg_retest_15m","footprint_delta_5m"],"exit_mode":"signal","exit_rule":"gegen_bos_ms_15m","ai_driven":true,"live_provider_pool":["groq","cerebras_live","gemini_flash_live"],"backtest_status":"no_adapter_ai_driven"}',
-    '2026-11-24 00:00:00', '2026-11-24 00:00:00');
+    '2026-11-24 00:00:00', '2026-11-24 00:00:00'),
+  -- orderflow_setup1: S&R-Zone + Delta-Wechsel + Schluss über dem VPOC (siehe
+  -- worker/src/backtest/orderflow/setup1.js). active=0: es gibt noch keinen
+  -- Signal-Absender, und der Backtest entscheidet erst, ob es einen geben soll
+  -- (docs/orderflow-setup1.md).
+  ('orderflow_setup1', 'Orderflow Setup 1', '["BTCUSDT","ETHUSDT","SOLUSDT"]', 0,
+    '{"factors":["zone_touched","reversal_candle","delta_flip","close_beyond_vpoc"],"exit_mode":"levels","timeframe":"5m","backtest_status":"offline_footprint_backtest"}',
+    '2026-12-30 14:00:00', '2026-12-30 14:00:00');
 
 -- Deliberately does NOT list params_json here, even though the CREATE TABLE
 -- above declares it: on the already-live remote D1, this file's own CREATE
@@ -551,7 +558,8 @@ INSERT OR IGNORE INTO strategy_settings (strategy_id, risk_per_trade_pct, sessio
   ('ict_sweep_mss', 1.0, '[]', 0.7, 0.5),
   ('ict_sweep_mss_sl', 1.0, '[]', 0.7, 0.5),
   ('sc_keylevel_sweep', 1.0, '[]', 0.7, 0.5),
-  ('ict_mtf_discretionary', 1.0, '[]', 0.7, 0.5);
+  ('ict_mtf_discretionary', 1.0, '[]', 0.7, 0.5),
+  ('orderflow_setup1', 1.0, '[]', 0.7, 0.5);
 
 -- No seed trades/activity_log/backtest_runs rows here on purpose — see the
 -- DELETEs above. From here on these tables only ever hold rows written by

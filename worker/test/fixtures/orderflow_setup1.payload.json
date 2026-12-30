@@ -1,0 +1,15 @@
+{
+  "symbol": "BTCUSDT",
+  "direction": "long",
+  "timeframe": "5",
+  "price": 100000,
+  "zone_touched": true,
+  "reversal_candle": true,
+  "delta_flip": true,
+  "close_beyond_vpoc": true,
+  "zone_type": "lvn",
+  "vpoc": 99950,
+  "slPrice": 99500,
+  "tpPrice": 101000,
+  "is_test": 0
+}

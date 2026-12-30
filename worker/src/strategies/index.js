@@ -24,6 +24,7 @@ import * as cryptoBbRsiTrendfilter from './cryptoBbRsiTrendfilter.js';
 import * as ictSweepMss from './ictSweepMss.js';
 import * as scKeylevelSweep from './scKeylevelSweep.js';
 import * as ictMtfDiscretionary from './ictMtfDiscretionary.js';
+import * as orderflowSetup1 from './orderflowSetup1.js';
 
 // Order matches worker.js STRATEGIES registration order (crypto_baseline
 // first as the control group, then the rest in tradingview-bot integration
@@ -169,6 +170,18 @@ STRATEGY_REGISTRY.ict_mtf_discretionary = {
   disableShorts: false,
   evaluate: ictMtfDiscretionary.evaluate,
   exit: ictMtfDiscretionary.exit,
+};
+
+// orderflow_setup1: Stop und Ziel kommen wie bei sc_keylevel_sweep als feste
+// Kurse aus dem Signal, deshalb ohne "(SL)"-Zwilling.
+STRATEGY_REGISTRY.orderflow_setup1 = {
+  key: orderflowSetup1.key,
+  label: orderflowSetup1.label,
+  assetClass: orderflowSetup1.assetClass,
+  cooldownMinutes: null,
+  disableShorts: false,
+  evaluate: orderflowSetup1.evaluate,
+  exit: orderflowSetup1.exit,
 };
 
 export function getStrategy(strategyKey) {

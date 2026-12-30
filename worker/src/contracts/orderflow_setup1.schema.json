@@ -1,0 +1,17 @@
+{
+  "strategyId": "orderflow_setup1",
+  "requiredFields": ["symbol", "direction", "price"],
+  "optionalFields": [
+    "zone_touched",
+    "reversal_candle",
+    "delta_flip",
+    "close_beyond_vpoc",
+    "zone_type",
+    "vpoc",
+    "slPrice",
+    "tpPrice",
+    "timeframe",
+    "is_test"
+  ],
+  "note": "Noch kein Absender vorhanden. Das Fixture zeigt nur die Form der Nachricht, keine echten Marktdaten."
+}
