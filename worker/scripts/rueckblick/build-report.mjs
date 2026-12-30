@@ -34,7 +34,6 @@ const STRATEGIES = [
 ];
 const NOT_TESTED = [
   { id: 'ict_mtf_discretionary', name: 'ICT Multi-Timeframe', reason: 'Die KI entscheidet hier mit, das lässt sich nicht nachspielen.' },
-  { id: 'sc_keylevel_sweep', name: 'SC Key-Level Sweep', reason: 'Dafür gibt es noch keinen Backtest.' },
 ];
 
 const dayString = (t) => new Date(t).toISOString().slice(0, 10);

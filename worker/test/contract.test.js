@@ -25,7 +25,6 @@ const strategiesDir = path.join(here, '..', 'src', 'strategies');
 const MODULE_FILE_BY_ID = {
   crypto_ict_smc: 'cryptoIctSmc.js',
   ict_sweep_mss: 'ictSweepMss.js',
-  sc_keylevel_sweep: 'scKeylevelSweep.js',
   ict_mtf_discretionary: 'ictMtfDiscretionary.js',
   orderflow_setup1: 'orderflowSetup1.js',
 };

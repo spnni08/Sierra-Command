@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS signals (
   factor_state TEXT NOT NULL DEFAULT '{}', -- JSON
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','converted','rejected')),
   -- 'fixed' = a static bracket (percentage/R-multiple OR structure-derived,
-  -- e.g. ict_sweep_mss/sc_keylevel_sweep's exit.mode:'levels' — see below);
+  -- e.g. ict_sweep_mss/orderflow_setup1's exit.mode:'levels' — see below);
   -- 'trailing' = the strategy's "(SL)" variant, whose SL trails a
   -- per-strategy anchor (ATR, S&R zone, Bollinger band edge, Kumo edge, last
   -- HL/LH swing point, or a structure-derived trail like
@@ -346,7 +346,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_decisions_signal_id ON ai_decisions(signal_id)
 -- Seed / test data ----------------------------------------------------------
 -- Every strategy registered in worker/src/strategies/index.js. The "_sl" id is
 -- the same signal logic with a trailing stop substituted for the fixed SL/TP.
--- The ten non-ICT WAVESCOUT strategies were removed from this seed on
+-- The ten non-ICT WAVESCOUT strategies and sc_keylevel_sweep left this seed on
 -- 2026-12-30. Existing rows for them are deliberately NOT deleted: old
 -- signals/trades/backtest rows reference them (FK), and the trade history
 -- still needs their names. The API hides them (isRegisteredStrategy).
@@ -414,16 +414,6 @@ INSERT OR IGNORE INTO strategies (id, name, asset_classes, active, factor_defini
     '{"factors":["liquidity_sweep","displacement","mss","fvg_present","min_rr_ok","htf_bias_ok"],"exit_mode":"levels_trailing","timeframe":"15m","trailing_anchor":"swing_point_breakeven_then_trail"}',
     '2026-09-22 09:00:01', '2026-09-22 09:00:01'),
 
-  -- sc_keylevel_sweep — Session-Key-Level Sweep -> CHoCH/BOS -> confluence
-  -- entry zone (IFVG/FVG/OB/Breaker/Fibonacci) -> Entry/SL/TP (see
-  -- worker/src/strategies/scKeylevelSweep.js for the full spec). No "(SL)"
-  -- trailing twin — the spec only describes a single fixed structural
-  -- SL/TP scheme. Not yet backtestable (no adapter registered — see that
-  -- file's header): no 5-minute crypto candle source exists in this worker
-  -- today, and this strategy's logic only means anything on 5m candles.
-  ('sc_keylevel_sweep', 'SC Key-Level Sweep', '["BTCUSDT","ETHUSDT","SOLUSDT","EURUSD","SPX500","NAS100"]', 1,
-    '{"factors":["liquidity_sweep","choch_confirmed","entry_close_in_zone","confluence_min_ok","min_rr_ok","not_invalidated"],"exit_mode":"levels","sessions":{"asia":"01:00-09:00","london":"09:00-14:30","new_york":"14:30-22:00","tz":"Europe/Berlin"},"choch_timeout_min":120,"min_rr":1.0,"min_confluence":1,"backtest_status":"no_adapter_needs_5m_candles"}',
-    '2026-09-23 22:30:00', '2026-09-23 22:30:00'),
   -- ict_mtf_discretionary — Marvin's ICT Multi-Timeframe discretionary strategy.
   -- AI-driven checklist evaluation (see worker/src/ai/ictMtfPipeline.js).
   -- No trailing-SL variant (exit on counter-BOS/MS signal). No backtest adapter
@@ -458,7 +448,6 @@ INSERT OR IGNORE INTO strategy_settings (strategy_id, risk_per_trade_pct, sessio
   ('crypto_ict_smc_sl', 1.0, '[]', 0.7, 0.5),
   ('ict_sweep_mss', 1.0, '[]', 0.7, 0.5),
   ('ict_sweep_mss_sl', 1.0, '[]', 0.7, 0.5),
-  ('sc_keylevel_sweep', 1.0, '[]', 0.7, 0.5),
   ('ict_mtf_discretionary', 1.0, '[]', 0.7, 0.5),
   ('orderflow_setup1', 1.0, '[]', 0.7, 0.5);
 

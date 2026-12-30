@@ -3,7 +3,6 @@
 // same shape a real webhook payload carries — see routes/webhook.js).
 //
 // Strategies WITHOUT an adapter (engine.js reports "no_indicator_adapter"):
-//   - sc_keylevel_sweep: needs 5m candles this worker has no source for.
 //   - ict_mtf_discretionary: AI-derived factors can't be replayed on candles.
 //   - orderflow_setup1: needs tick data; backtested offline instead (see
 //     scripts/orderflow/ and docs/orderflow-setup1.md).

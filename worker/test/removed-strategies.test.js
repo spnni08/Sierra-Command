@@ -29,7 +29,7 @@ describe('strategy set', () => {
   });
 
   it('hides rows of removed strategies that stay in D1 for the trade history', async () => {
-    const strategies = await list('/strategies', [{ id: 'crypto_baseline' }, { id: 'crypto_ict_smc' }]);
+    const strategies = await list('/strategies', [{ id: 'crypto_baseline' }, { id: 'sc_keylevel_sweep' }, { id: 'crypto_ict_smc' }]);
     expect(strategies.map((s) => s.id)).toEqual(['crypto_ict_smc']);
 
     const runs = await list('/backtest-runs', [{ strategy_id: 'crypto_baseline' }, { strategy_id: 'ict_sweep_mss' }]);
