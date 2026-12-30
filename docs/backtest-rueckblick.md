@@ -32,6 +32,20 @@ Nicht dabei: `ict_mtf_discretionary` (KI-Entscheidungen lassen sich nicht nachsp
 
 Neue Strategie: in `STRATEGIES` in `build-report.mjs` eintragen. Sie braucht einen Adapter in `worker/src/backtest/adapters.js`.
 
-## Auffällig: `ict_sweep_mss` handelt fast nie
+## `ict_sweep_mss`: zwei Fehler im Adapter behoben
 
-Auf 15-min-Kerzen gab es 2026 nur 2 Trades bei SOL und keinen bei BTC und ETH. Im Datenzeitraum ab 12/2025: Von rund 20.600 Sweeps bleiben nach Displacement und MSS etwa 1.470 übrig. Davon scheitern etwa 1.400 daran, dass kein FVG gefunden wird: Der Adapter sucht es erst ab der zweiten Kerze nach dem Displacement und nur bis zum MSS. Bricht die Displacement-Kerze selbst die Struktur, kann es deshalb kein FVG geben. Hier wurde nichts geändert.
+Bis zum 30.12.2026 machte die Strategie im Rückblick 2026 nur 2 Trades. Zwei Ursachen:
+
+1. **FVG zu spät gesucht.** Der Adapter prüfte nie die Lücke, die die Displacement-Kerze selbst hinterlässt. In rund 60 % der Fälle bricht genau diese Kerze die Struktur, dann war gar kein FVG möglich. Von 1.478 Setups mit MSS (Kerzen ab 12/2025) fanden nur 82 ein FVG, jetzt 1.245.
+2. **Verluste aussortiert.** Lief eine Kerze durch den Einstieg und weiter durch FVG oder Sweep-Tief, galt das Setup als ungültig. Die Limit-Order wäre da aber schon gefüllt. Solche Trades zählen jetzt; erreicht die Einstiegskerze den Stop, ist es ein Verlust.
+
+Ergebnis auf 15-min-Kerzen, BTC, ETH und SOL zusammen, Kosten wie oben:
+
+| | Trades vorher | Trades jetzt | Treffer | vor Kosten | nach Kosten |
+|---|---|---|---|---|---|
+| 2025 | 6 | 199 | 30,7 % | +7,6 R | −41,4 R |
+| 2026 | 2 | 209 | 22,5 % | −52,4 R | −121,2 R |
+| 2025, Stop nachgezogen | 6 | 199 | 31,7 % | +10,1 R | −38,9 R |
+| 2026, Stop nachgezogen | 2 | 209 | 20,6 % | −38,2 R | −107,1 R |
+
+Die Strategie zeigt damit in keinem der beiden Jahre einen Vorteil nach Kosten.

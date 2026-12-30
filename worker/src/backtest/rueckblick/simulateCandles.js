@@ -3,8 +3,9 @@
 // Signale und Regeln kommen unverändert aus den Adaptern und dem
 // Strategie-Register. Eigene Schleife statt engine.js, weil die an D1 und
 // CoinGecko hängt (dort höchstens 4h-Kerzen). Gleiche Konventionen wie dort:
-// Trifft eine Kerze Stop und Ziel, zählt der Stop; auf der Einstiegskerze wird
-// noch kein Ausstieg geprüft; höchstens ein offener Trade.
+// Trifft eine Kerze Stop und Ziel, zählt der Stop; höchstens ein offener Trade.
+// Auf der Einstiegskerze wird kein Ausstieg geprüft, außer bei Limit-Einstiegen
+// (signal.entryPrice): Läuft die Kerze danach bis zum Stop, ist der Trade verloren.
 //
 // Zwei bewusste Abweichungen, beide zu Ungunsten des Ergebnisses:
 //   - Ein nachgezogener Stop gilt erst ab der nächsten Kerze.
@@ -73,6 +74,7 @@ export function simulateCandles({ candles, strategy, adapter, warmupBars, from =
       const risk = dir * (entry - stop);
       if (!(risk > 0)) continue;
       open = { side, dir, entry, stop, target, risk, anchorStop: stop, openedAt: c.timestamp + barMs };
+      if (Number.isFinite(signal.entryPrice) && (dir > 0 ? c.low <= stop : c.high >= stop)) close(i, stop, 'sl');
       break;
     }
   }

@@ -194,10 +194,14 @@ function buildSetup(candles, atrSeries, oppositeSwings, sweptLevel, sweepIdx, di
     if ((isLong && bias === 'bearish') || (!isLong && bias === 'bullish')) return null;
   }
 
-  // FVG: most recent (highest idx) qualifying 3-candle gap formed within the
-  // displacement leg [displacementIdx, mssIdx] (rule 5).
+  // FVG: most recent (highest idx) qualifying 3-candle gap of the displacement
+  // leg (rule 5). k is the gap's THIRD candle, so the gap the displacement
+  // candle itself leaves behind is k = displacementIdx + 1. It is always
+  // checked, even when the displacement candle is also the MSS (about 60% of
+  // all setups) and the gap is only complete one bar after the MSS.
   let fvg = null;
-  for (let k = displacementIdx + 2; k <= mssIdx; k++) {
+  const fvgEnd = Math.min(Math.max(mssIdx, displacementIdx + 1), n - 1);
+  for (let k = displacementIdx + 1; k <= fvgEnd; k++) {
     const a = atrSeries[k];
     if (!Number.isFinite(a)) continue;
     if (isLong) {
@@ -214,6 +218,10 @@ function buildSetup(candles, atrSeries, oppositeSwings, sweptLevel, sweepIdx, di
   }
   if (!fvg) return null; // rule 5/6: no FVG, no entry level, no setup
 
+  // First bar at whose close MSS and FVG are both known — the limit order can
+  // only be placed from here on.
+  const armedIdx = Math.max(mssIdx, fvg.idx);
+
   const midpoint = fvg.bottom + 0.5 * (fvg.top - fvg.bottom);
   const entryLevel = params.entryMode === 'edge' ? (isLong ? fvg.top : fvg.bottom) : midpoint;
 
@@ -222,14 +230,14 @@ function buildSetup(candles, atrSeries, oppositeSwings, sweptLevel, sweepIdx, di
   const slPrice = isLong ? sweepExtreme - params.slAtrBuffer * atrAtSweep : sweepExtreme + params.slAtrBuffer * atrAtSweep;
 
   // TP: nearest untouched opposing swing point above (long) / below (short)
-  // the entry level, confirmed by mssIdx and not yet exceeded by any bar
-  // between its own confirmation and mssIdx (rule 8's "unberührt").
+  // the entry level, confirmed by armedIdx and not yet exceeded by any bar
+  // between its own confirmation and armedIdx (rule 8's "unberührt").
   let tp = null;
   for (const sw of oppositeSwings) {
-    if (sw.confirmedIdx > mssIdx) continue;
+    if (sw.confirmedIdx > armedIdx) continue;
     if (isLong ? !(sw.price > entryLevel) : !(sw.price < entryLevel)) continue;
     let touched = false;
-    for (let j = sw.confirmedIdx + 1; j <= mssIdx; j++) {
+    for (let j = sw.confirmedIdx + 1; j <= armedIdx; j++) {
       if (isLong ? candles[j].high >= sw.price : candles[j].low <= sw.price) {
         touched = true;
         break;
@@ -244,22 +252,23 @@ function buildSetup(candles, atrSeries, oppositeSwings, sweptLevel, sweepIdx, di
   const reward = isLong ? tp - entryLevel : entryLevel - tp;
   if (!(risk > 0) || !(reward / risk >= params.minRR)) return null; // rule 8: discard if < minRR
 
-  // Fill + invalidation scan, mssIdx+1 .. mssIdx+fillMaxBars (rule 9).
-  // Invalidation is checked before the fill touch on the same bar — undercutting
-  // the sweep extreme or closing through the FVG's far side kills the setup
-  // even if that same bar's wick also happened to tag the entry level.
+  // Fill + invalidation scan, armedIdx+1 .. mssIdx+fillMaxBars (rule 9).
+  // The fill touch is checked first: price has to trade through the entry
+  // level before it can reach the FVG's far side or the sweep extreme, so on
+  // such a bar the limit order is already filled. Discarding it would remove
+  // losing trades with knowledge from after the entry.
   let fillIdx = null;
   const fillEnd = Math.min(mssIdx + params.fillMaxBars, n - 1);
-  for (let j = mssIdx + 1; j <= fillEnd; j++) {
+  for (let j = armedIdx + 1; j <= fillEnd; j++) {
     const bar = candles[j];
     const sweepBroken = isLong ? bar.low < sweepExtreme : bar.high > sweepExtreme;
     const fvgBroken = isLong ? bar.close < fvg.bottom : bar.close > fvg.top;
-    if (sweepBroken || fvgBroken) return null; // rule 9: invalidated before fill
     const touchedEntry = bar.low <= entryLevel && entryLevel <= bar.high;
     if (touchedEntry) {
       fillIdx = j;
       break;
     }
+    if (sweepBroken || fvgBroken) return null; // rule 9: invalidated before fill
   }
   if (fillIdx === null) return null; // rule 9: no fill within fillMaxBars
 

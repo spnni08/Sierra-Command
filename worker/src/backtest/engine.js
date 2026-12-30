@@ -361,6 +361,19 @@ export async function runBacktest({ strategyId, symbol, start, end }, env) {
           : initialFixedExit(entryFill, direction, strategy.exit);
 
       open = { direction, entryFill, sl, tp, openIndex: i, initialSl: sl };
+
+      // Limit entries fill intrabar, so the same bar can still run on to the
+      // stop. (Every other mode enters at the bar's close — nothing left to hit.)
+      const stoppedOnEntryBar = isLevelsMode && (direction === 'long' ? candle.low <= sl : candle.high >= sl);
+      if (stoppedOnEntryBar) {
+        const fillExit = exitCost(upperSymbol, assetClass, sl, direction);
+        let pnl = (direction === 'long' ? fillExit - entryFill : entryFill - fillExit) * volume;
+        if (assetClass === 'crypto') {
+          pnl -= cryptoTakerFee(upperSymbol, entryFill * volume) + cryptoTakerFee(upperSymbol, fillExit * volume);
+        }
+        trades.push({ ...open, exitFill: fillExit, exitIndex: i, reason: 'sl', pnl });
+        open = null;
+      }
       break;
     }
   }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildIctSweepMss, DEFAULT_PARAMS } from '../src/backtest/ictSweepMssAdapter.js';
 import { ADAPTERS, ADAPTER_WARMUP_BARS, PARTIAL_ADAPTERS } from '../src/backtest/adapters.js';
+import { simulateCandles, tradeNetR } from '../src/backtest/rueckblick/simulateCandles.js';
+import { getStrategy } from '../src/strategies/index.js';
 import { REAL_OHLC_STRATEGY_IDS, INTRADAY_FOREX_STRATEGY_IDS } from '../src/backtest/candles.js';
 
 function c(open, high, low, close, ts) {
@@ -129,9 +131,8 @@ describe('ict_sweep_mss adapter — full setup sequence', () => {
 
   it('invalidates the setup if the sweep low is undercut before the FVG ever fills (rule 9)', () => {
     const candles = buildLongFixture().slice(0, 46); // through the MSS bar (idx45), drop the fill bar
-    const lastClose = candles[candles.length - 1].close;
     let ts = candles[candles.length - 1].timestamp + 15 * 60_000;
-    candles.push(c(lastClose, 118, 85, 86, ts)); // undercuts the sweep low (90) before ever touching the entry level
+    candles.push(c(100, 105, 85, 86, ts)); // gaps below the entry level (110.4) and undercuts the sweep low without ever trading at it
     ts += 15 * 60_000;
     for (let k = 0; k < 20; k++) {
       candles.push(c(86 + k * 0.1, 87 + k * 0.1, 85 + k * 0.1, 86.1 + k * 0.1, ts));
@@ -142,6 +143,36 @@ describe('ict_sweep_mss adapter — full setup sequence', () => {
     for (let i = 0; i < candles.length; i++) {
       expect(signalAt(i, 'long')).toBeNull();
     }
+  });
+
+  it('counts the trade when one bar runs through the entry level and on to the stop — a loss, not an invalidation', () => {
+    const candles = buildLongFixture().slice(0, 46);
+    const last = candles[candles.length - 1];
+    candles.push(c(last.close, 118, 85, 86, last.timestamp + 15 * 60_000));
+    for (let k = 1; k <= 5; k++) candles.push(c(120, 121, 119, 120, last.timestamp + (k + 1) * 15 * 60_000));
+
+    expect(buildIctSweepMss(candles).signalAt(46, 'long')?.entryPrice).toBeCloseTo(110.4, 5);
+
+    const trades = simulateCandles({ candles, strategy: getStrategy('ict_sweep_mss'), adapter: buildIctSweepMss, warmupBars: 45 });
+    expect(trades).toHaveLength(1);
+    expect(trades[0].reason).toBe('sl');
+    expect(trades[0].closedAt).toBe(trades[0].openedAt);
+    expect(tradeNetR(trades[0], 0)).toBeCloseTo(-1, 5);
+  });
+
+  it('uses the gap left by the displacement candle itself when that candle is also the MSS', () => {
+    const candles = buildLongFixture().slice(0, 42);
+    let ts = candles[candles.length - 1].timestamp;
+    const push = (o, h, l, cl) => candles.push(c(o, h, l, cl, (ts += 15 * 60_000)));
+    push(92, 93.2, 90, 93); // idx42 sweep
+    push(93, 118.3, 92.8, 118); // idx43 displacement, closes above the MSS level (~115.4)
+    push(118, 120, 112, 119); // idx44 completes the gap 93.2..112, one bar after the MSS
+    push(119, 119.5, 102, 105); // idx45 retraces to the midpoint 102.6
+    push(105, 107, 104, 106);
+
+    const { signalAt } = buildIctSweepMss(candles);
+    expect(signalAt(44, 'long')).toBeNull(); // the gap is only known at this bar's close
+    expect(signalAt(45, 'long')?.entryPrice).toBeCloseTo(102.6, 5);
   });
 
   it('never fires with no liquidity sweep at all (flat/trendless series)', () => {
