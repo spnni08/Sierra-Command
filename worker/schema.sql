@@ -93,7 +93,8 @@ CREATE INDEX IF NOT EXISTS idx_trades_status ON trades(status);
 CREATE INDEX IF NOT EXISTS idx_trades_source ON trades(source);
 CREATE INDEX IF NOT EXISTS idx_trades_signal_id ON trades(signal_id);
 CREATE INDEX IF NOT EXISTS idx_trades_opened_at ON trades(opened_at);
-CREATE INDEX IF NOT EXISTS idx_trades_position_group_id ON trades(position_group_id);
+-- idx_trades_position_group_id is created in worker-deploy.yml, after the step
+-- that adds the column: this file runs first and would fail on an older table.
 
 CREATE TABLE IF NOT EXISTS backtest_runs (
   id TEXT PRIMARY KEY,

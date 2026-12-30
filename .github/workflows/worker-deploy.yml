@@ -179,11 +179,11 @@ jobs:
             npx wrangler d1 execute sierra-command-db --remote --command "
               ALTER TABLE trades ADD COLUMN factor_state TEXT;
               ALTER TABLE trades ADD COLUMN position_group_id TEXT;
-              CREATE INDEX IF NOT EXISTS idx_trades_position_group_id ON trades(position_group_id);
             "
           else
             echo "trades.factor_state already present — skipping."
           fi
+          npx wrangler d1 execute sierra-command-db --remote --command "CREATE INDEX IF NOT EXISTS idx_trades_position_group_id ON trades(position_group_id)"
 
           echo "Probing backtest_session_breakdown.session CHECK constraint..."
           # SQLite can't ALTER a CHECK constraint in place, so a plain
