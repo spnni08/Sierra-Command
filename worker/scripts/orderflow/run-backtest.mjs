@@ -1,7 +1,7 @@
 // Backtest für Orderflow Setup 1 auf den Footprints aus build-footprints.mjs.
 //
 //   node scripts/orderflow/run-backtest.mjs --data /tmp/of/fp --symbol BTCUSDT \
-//        --from 2026-01-01 --out /tmp/of/result-BTCUSDT.json
+//        --from 2026-01-01 --to 2026-12-29 --out /tmp/of/result-BTCUSDT.json
 //
 // Tage vor --from dienen nur als Vorlauf (Daily-Zonen, VPOCs, ATR).
 // --params '{"deltaMinPct":0.15}' überschreibt einzelne Startwerte.
@@ -19,6 +19,8 @@ const { values: args } = parseArgs({
     data: { type: 'string' },
     symbol: { type: 'string' },
     from: { type: 'string' },
+    warmup: { type: 'string', default: '31' }, // Vorlauftage vor --from
+    to: { type: 'string', default: '9999-12-31' },
     out: { type: 'string' },
     params: { type: 'string', default: '{}' },
     sweep: { type: 'boolean', default: false },
@@ -33,7 +35,8 @@ const halfSpread = costs.typicalSpreadPct / 100 / 2;
 const COSTS = { gross: 0, futures: 0.0005 + halfSpread, app: costs.takerFeePct / 100 + halfSpread };
 
 const dir = path.join(args.data, symbol);
-const files = readdirSync(dir).filter((f) => f.endsWith('.json.gz')).sort();
+const files = readdirSync(dir).filter((f) => f.endsWith('.json.gz')).sort()
+  .filter((f) => f.slice(0, 10) <= args.to && Date.parse(f.slice(0, 10)) >= from - Number(args.warmup) * 86_400_000);
 const minutes = [];
 for (const f of files) {
   const d = JSON.parse(gunzipSync(readFileSync(path.join(dir, f))));
@@ -89,7 +92,7 @@ for (const tf of [5, 15]) {
   candlesByTf[tf] = { long, short: long.map(mirrorCandle) };
 }
 const overrides = JSON.parse(args.params);
-const result = { symbol, from: args.from, data, params: { ...DEFAULT_PARAMS, ...overrides }, rowSize, costsPerSide: COSTS, timeframes: {} };
+const result = { symbol, from: args.from, to: data.last, data, params: { ...DEFAULT_PARAMS, ...overrides }, rowSize, costsPerSide: COSTS, timeframes: {} };
 for (const tf of [5, 15]) result.timeframes[tf] = run(candlesByTf, tf, overrides, true);
 if (args.sweep) {
   // Robustheitsprüfung, keine Auswahl: ändert jeweils nur einen Startwert.
