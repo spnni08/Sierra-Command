@@ -37,6 +37,7 @@ const MODULE_FILE_BY_ID = {
   ict_sweep_mss: 'ictSweepMss.js',
   sc_keylevel_sweep: 'scKeylevelSweep.js',
   ict_mtf_discretionary: 'ictMtfDiscretionary.js',
+  orderflow_setup1: 'orderflowSetup1.js',
 };
 
 const schemaFiles = readdirSync(contractsDir).filter((f) => f.endsWith('.schema.json'));
