@@ -150,7 +150,7 @@ export default function AutoTrade() {
   };
 
   return (
-    <div style={{ height: '100%', display: 'grid', gridTemplateRows: 'auto auto auto 1fr', background: 'var(--line)', gap: 1, minHeight: 0 }}>
+    <div className="sc-page-split" style={{ height: '100%', display: 'grid', gridTemplateRows: 'auto auto auto 1fr', background: 'var(--line)', gap: 1, minHeight: 0 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px' }}>
         <div style={{ fontSize: 13, fontWeight: 700 }}>Auto-Trade-Einstellungen</div>
         <div style={{ flex: 1 }} />
@@ -166,7 +166,7 @@ export default function AutoTrade() {
 
       <div style={{ background: 'var(--panel)', padding: '11px 16px', display: 'flex', flexWrap: 'wrap', gap: 22 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Max. gleichzeitige Positionen</div><div style={{ fontWeight: 600 }}>5</div></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Tages-Verlustlimit</div><div style={{ fontWeight: 600 }}>−2,5% · 1.205 €</div></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Tages-Verlustlimit</div><div style={{ fontWeight: 600 }}>−2,5%</div></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Max. Slippage</div><div style={{ fontWeight: 600 }}>3 Pips</div></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Handelszeiten (global)</div><div style={{ fontWeight: 600 }}>06:00 – 22:00 UTC</div></div>
       </div>

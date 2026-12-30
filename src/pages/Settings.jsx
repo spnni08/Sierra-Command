@@ -211,7 +211,7 @@ export default function Settings() {
       />
 
       <div style={{ background: 'var(--panel)', padding: '8px 16px', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase', borderTop: '2px solid var(--line2)' }}>Demo</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 1, background: 'var(--line)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(340px,100%),1fr))', gap: 1, background: 'var(--line)' }}>
         <ConnectionCard
           title="MT5 (OANDA) — Demo-Zugang"
           connected={!!credentialFor('oanda', 'demo')}
@@ -249,7 +249,7 @@ export default function Settings() {
       </div>
 
       <div style={{ background: 'var(--acc2)', padding: '8px 16px', fontSize: 10, letterSpacing: '0.1em', color: '#fff', textTransform: 'uppercase', borderTop: '2px solid var(--acc)' }}>Live — Echtes Kapital</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 1, background: 'var(--line)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(340px,100%),1fr))', gap: 1, background: 'var(--line)' }}>
         <ConnectionCard
           live
           title="MT5 (OANDA) — Live-Broker"

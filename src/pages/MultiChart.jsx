@@ -59,8 +59,8 @@ export default function MultiChart() {
   );
 
   return (
-    <div style={{ height: '100%', display: 'grid', gridTemplateColumns: dense ? '1fr 268px' : '1fr', gap: 1, background: 'var(--line)', minHeight: 0 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(290px,1fr))', gridAutoRows: 'minmax(210px,1fr)', gap: 1, background: 'var(--line)', overflow: 'auto', minHeight: 0 }}>
+    <div className="sc-page-split" style={{ height: '100%', display: 'grid', gridTemplateColumns: dense ? '1fr 268px' : '1fr', gap: 1, background: 'var(--line)', minHeight: 0 }}>
+      <div className="sc-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(290px,1fr))', gridAutoRows: 'minmax(210px,1fr)', gap: 1, background: 'var(--line)', overflow: 'auto', minHeight: 0 }}>
         {MULTI_CHART_TILES.map(tile => <ChartTile key={tile.sym} tile={tile} />)}
       </div>
 
