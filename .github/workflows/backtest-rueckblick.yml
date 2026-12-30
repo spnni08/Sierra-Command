@@ -1,0 +1,73 @@
+name: Backtest-Rückblick
+# Rechnet die Backtests bis gestern und legt backtest.json im Branch
+# „backtest-daten“ ab. Von dort liest sie der Ordner „Backtest“ der 0.9 Library.
+# Braucht weder Cloudflare noch eigene Secrets. Siehe docs/backtest-rueckblick.md
+on:
+  schedule:
+    - cron: '23 6 * * *'
+    - cron: '23 12 * * *' # falls Binance die Tagesdatei erst später bereitstellt
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backtest-rueckblick.yml'
+      - 'worker/scripts/orderflow/build-footprints.mjs'
+      - 'worker/scripts/rueckblick/**'
+      - 'worker/src/backtest/**'
+      - 'worker/src/strategies/**'
+      - 'worker/src/simulation/crypto-costs.js'
+permissions:
+  contents: write
+concurrency:
+  group: backtest-rueckblick
+jobs:
+  rueckblick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      FP: /home/runner/footprints
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.FP }}
+          key: footprints-${{ github.run_id }}
+          restore-keys: footprints-
+      - name: Binance-Daten laden (nur neue Tage)
+        working-directory: worker
+        run: |
+          mkdir -p "$FP"
+          laden() {
+            pids=()
+            for s in BTCUSDT ETHUSDT SOLUSDT; do
+              node scripts/orderflow/build-footprints.mjs --from 2025-12-01 --to "$1" --out "$FP" --symbols "$s" --jobs 4 &
+              pids+=($!)
+            done
+            ok=0
+            for p in "${pids[@]}"; do wait "$p" || ok=1; done
+            return $ok
+          }
+          # Ist die Datei von gestern noch nicht da, reicht der Stand von vorgestern.
+          laden "$(date -u -d yesterday +%F)" || laden "$(date -u -d '2 days ago' +%F)"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ${{ env.FP }}
+          key: footprints-${{ github.run_id }}
+      - name: Backtests rechnen
+        working-directory: worker
+        run: node scripts/rueckblick/build-report.mjs --data "$FP" --out /tmp/backtest.json
+      - name: Ergebnis veröffentlichen
+        run: |
+          # Immer genau ein Commit, damit der Branch nicht wächst.
+          mkdir /tmp/daten && cd /tmp/daten
+          cp /tmp/backtest.json .
+          git init -q -b backtest-daten
+          git add backtest.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Backtest-Daten $(date -u +%F)"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" backtest-daten
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
