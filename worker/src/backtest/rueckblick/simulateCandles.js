@@ -62,7 +62,7 @@ export function simulateCandles({ candles, strategy, adapter, warmupBars, from =
       }
       continue;
     }
-    if (c.timestamp < from) continue;
+    if (c.timestamp + barMs < from) continue; // Einstieg frühestens bei Kerzenschluss
 
     for (const side of ['long', 'short']) {
       const signal = signalAt(i, side);

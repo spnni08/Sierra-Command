@@ -43,7 +43,8 @@ describe('simulateCandles', () => {
   it('eröffnet nichts vor `from` und meldet offene Trades am Datenende', () => {
     const candles = [bar(0, 100, 101, 99, 100), bar(1, 100, 101, 99, 100)];
     const opts = { candles, strategy: { ...pass, exit: { mode: 'levels' } }, adapter: signalOn(0, levels), warmupBars: 0 };
-    expect(simulateCandles({ ...opts, from: M15 })).toEqual([]);
+    expect(simulateCandles({ ...opts, from: M15 })).toHaveLength(1); // öffnet genau bei `from`
+    expect(simulateCandles({ ...opts, from: M15 + 1 })).toEqual([]);
     expect(simulateCandles(opts)[0].reason).toBe('period_end');
   });
 });
