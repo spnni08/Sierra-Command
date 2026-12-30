@@ -23,17 +23,7 @@ const fixturesDir = path.join(here, 'fixtures');
 const strategiesDir = path.join(here, '..', 'src', 'strategies');
 
 const MODULE_FILE_BY_ID = {
-  crypto_baseline: 'cryptoBaseline.js',
-  crypto_sr_volume: 'cryptoSrVolume.js',
-  crypto_orderflow_breakout: 'cryptoOrderflowBreakout.js',
-  crypto_ichimoku_breakout: 'cryptoIchimokuBreakout.js',
-  crypto_sr_bollinger: 'cryptoSrBollinger.js',
-  crypto_sr_exclusion: 'cryptoSrExclusion.js',
   crypto_ict_smc: 'cryptoIctSmc.js',
-  crypto_flawless_victory: 'cryptoFlawlessVictory.js',
-  crypto_mfi_engulfing: 'cryptoMfiEngulfing.js',
-  crypto_holy_grail_adx_sma_bb: 'cryptoHolyGrailAdxSmaBb.js',
-  crypto_bb_rsi_trendfilter: 'cryptoBbRsiTrendfilter.js',
   ict_sweep_mss: 'ictSweepMss.js',
   sc_keylevel_sweep: 'scKeylevelSweep.js',
   ict_mtf_discretionary: 'ictMtfDiscretionary.js',
@@ -59,7 +49,7 @@ describe('payload contracts: fixture <-> schema <-> strategy module', () => {
         // Only symbol/direction/price are truly required — matches
         // webhook.js's checkStructuralValidity exactly (timeframe/is_test
         // are read but never block on absence, see that function; e.g.
-        // crypto_baseline.pine's f_payload() never sends is_test at all).
+        // some Pine f_payload()s never send is_test at all).
         for (const field of schema.requiredFields) {
           expect(fixture, `fixture missing required field "${field}"`).toHaveProperty(field);
         }

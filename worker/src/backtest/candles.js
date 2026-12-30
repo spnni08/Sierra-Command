@@ -115,7 +115,7 @@ export function cryptoOhlcTimeframeForRange(startDate, endDate) {
 
 // Real O/H/L/C candles for strategies whose factors need actual candle body/
 // wick geometry (engulfing patterns, wick-touch-inside-band criteria) —
-// crypto_mfi_engulfing and crypto_holy_grail_adx_sma_bb, see adapters.js.
+// REAL_OHLC_STRATEGY_IDS below.
 // Every other crypto adapter uses fetchCryptoCandles()'s /market_chart
 // (flat OHLC, but much longer real history at daily granularity) instead;
 // this is the one exception, deliberately not shared, since most existing
@@ -229,18 +229,10 @@ async function fetchForexIndexCandles(symbol, startDate, endDate, env, interval 
 // candles.js doesn't import adapters.js just to know this; adapters.js
 // stays the single source of truth for which strategy IDs exist at all.
 export const REAL_OHLC_STRATEGY_IDS = new Set([
-  'crypto_mfi_engulfing',
-  'crypto_mfi_engulfing_sl',
-  'crypto_holy_grail_adx_sma_bb',
-  'crypto_holy_grail_adx_sma_bb_sl',
   // crypto_ict_smc needs real high/low for swing/BOS/CHoCH/OB/FVG geometry
   // (see backtest/ictSmcAdapter.js) — impossible on flat /market_chart OHLC.
   'crypto_ict_smc',
   'crypto_ict_smc_sl',
-  // crypto_sr_volume's "Support & Resistance Dynamic" substitute needs real
-  // high/low for its ATR and wick-touch check (see backtest/srDynamicAdapter.js).
-  'crypto_sr_volume',
-  'crypto_sr_volume_sl',
   // ict_sweep_mss needs real high/low wicks for liquidity-sweep detection
   // (see backtest/ictSweepMssAdapter.js) — impossible on flat /market_chart
   // OHLC, same reason as crypto_ict_smc above.

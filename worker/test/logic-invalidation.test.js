@@ -14,13 +14,13 @@ import { ADAPTERS } from '../src/backtest/adapters.js';
 
 describe('hashAdapterSource', () => {
   it('gives identical strategies (same adapter function) the same hash', () => {
-    // Mirrors ADAPTERS: crypto_baseline and crypto_baseline_sl both map to
-    // buildCryptoBaseline — same logic, so same hash is correct, not a bug.
-    expect(hashAdapterSource(ADAPTERS.crypto_baseline)).toBe(hashAdapterSource(ADAPTERS.crypto_baseline_sl));
+    // Mirrors ADAPTERS: crypto_ict_smc and crypto_ict_smc_sl both map to
+    // buildCryptoIctSmc — same logic, so same hash is correct, not a bug.
+    expect(hashAdapterSource(ADAPTERS.crypto_ict_smc)).toBe(hashAdapterSource(ADAPTERS.crypto_ict_smc_sl));
   });
 
   it('gives different adapter functions different hashes', () => {
-    expect(hashAdapterSource(ADAPTERS.crypto_baseline)).not.toBe(hashAdapterSource(ADAPTERS.crypto_sr_bollinger));
+    expect(hashAdapterSource(ADAPTERS.crypto_ict_smc)).not.toBe(hashAdapterSource(ADAPTERS.ict_sweep_mss));
   });
 
   it('changes when a function\'s source text changes at all', () => {
@@ -37,18 +37,18 @@ describe('hashAdapterSource', () => {
 
 describe('generateInvalidationSql', () => {
   it('emits one UPDATE/DELETE/DELETE/INSERT block per strategy in the map, nothing for strategies outside it', () => {
-    const sql = generateInvalidationSql({ crypto_baseline: ADAPTERS.crypto_baseline });
+    const sql = generateInvalidationSql({ crypto_ict_smc: ADAPTERS.crypto_ict_smc });
 
-    expect(sql).toContain("WHERE strategy_id = 'crypto_baseline'");
+    expect(sql).toContain("WHERE strategy_id = 'crypto_ict_smc'");
     expect((sql.match(/UPDATE strategy_logic_versions/g) || []).length).toBe(1);
     expect((sql.match(/DELETE FROM backtest_session_breakdown/g) || []).length).toBe(1);
     expect((sql.match(/DELETE FROM backtest_trades/g) || []).length).toBe(1);
     expect((sql.match(/DELETE FROM backtest_runs/g) || []).length).toBe(1);
     expect((sql.match(/INSERT INTO strategy_logic_versions/g) || []).length).toBe(1);
-    // no_indicator_adapter strategies (e.g. crypto_mfi_engulfing) are never
+    // no_indicator_adapter strategies (e.g. sc_keylevel_sweep) are never
     // in ADAPTERS and must never appear here — they can't have
     // backtest_runs, so there is nothing for them to invalidate.
-    expect(sql).not.toContain('crypto_mfi_engulfing');
+    expect(sql).not.toContain('sc_keylevel_sweep');
   });
 
   it('covers every strategy actually registered in ADAPTERS, in one call', () => {
@@ -59,7 +59,7 @@ describe('generateInvalidationSql', () => {
   });
 
   it('gates the deletes and the invalidation marker on the hash actually differing, never unconditionally', () => {
-    const sql = generateInvalidationSql({ crypto_baseline: ADAPTERS.crypto_baseline });
+    const sql = generateInvalidationSql({ crypto_ict_smc: ADAPTERS.crypto_ict_smc });
     // Every DELETE/UPDATE must be guarded by a logic_hash <> comparison —
     // an unguarded DELETE would wipe backtest_runs on every single deploy,
     // not just on an actual logic change.

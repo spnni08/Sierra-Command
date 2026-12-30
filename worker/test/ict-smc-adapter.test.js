@@ -286,7 +286,7 @@ describe('crypto_ict_smc — resolution / asset locks', () => {
     expect(checkAdapterConstraint('crypto_ict_smc', 'crypto', '30m')).toBeNull();
     expect(checkAdapterConstraint('crypto_ict_smc_sl', 'crypto', '4d')).toMatchObject({ error: 'resolution_too_coarse' });
     expect(checkAdapterConstraint('crypto_ict_smc', 'forex_index', null)).toMatchObject({ error: 'unsupported_asset_class' });
-    expect(checkAdapterConstraint('crypto_baseline', 'forex_index', '1d')).toBeNull(); // unconstrained strategies untouched
+    expect(checkAdapterConstraint('ict_sweep_mss', 'forex_index', '1d')).toBeNull(); // unconstrained strategies untouched
   });
 
   it('engine refuses a >30-day window before any candle fetch (no data is interpolated or faked)', async () => {
