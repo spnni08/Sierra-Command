@@ -222,6 +222,21 @@ jobs:
           else
             echo "trades.risk_per_trade_pct already present — skipping."
           fi
+
+          echo "Probing trades.exit_price..."
+          set +e
+          npx wrangler d1 execute sierra-command-db --remote --command "SELECT exit_price, costs FROM trades LIMIT 1" >/tmp/probe_trades_costs.log 2>&1
+          TRADES_COSTS_PROBE=$?
+          set -e
+          if [ $TRADES_COSTS_PROBE -ne 0 ]; then
+            echo "trades.exit_price/costs missing — adding them (plain ADD COLUMN, nullable, no rebuild needed)."
+            npx wrangler d1 execute sierra-command-db --remote --command "
+              ALTER TABLE trades ADD COLUMN exit_price REAL;
+              ALTER TABLE trades ADD COLUMN costs REAL;
+            "
+          else
+            echo "trades.exit_price already present — skipping."
+          fi
           npx wrangler d1 execute sierra-command-db --remote --command "CREATE INDEX IF NOT EXISTS idx_trades_position_group_id ON trades(position_group_id)"
 
           echo "Probing backtest_session_breakdown.session CHECK constraint..."

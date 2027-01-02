@@ -5,16 +5,19 @@
 // order), passes the same risk rules as a webhook signal, and is closed by
 // ../cron/checkOpenTrades.js.
 //
-// Like every live/demo trade here, pnl is before fees and spread.
+// Size comes from the risk per trade (../risk/positionSize.js), fees and spread
+// are charged when the trade closes (../simulation/tradeCosts.js).
 //
 // Not covered: orderflow_setup1 (needs tick data, switched off after its
 // backtest) and ict_mtf_discretionary (AI-driven, never opens trades).
 import { ADAPTERS, ADAPTER_WARMUP_BARS } from '../backtest/adapters.js';
-import { VOLUME, initialFixedExit, initialTrailingExit, loadAdapterSettings } from '../backtest/engine.js';
+import { initialFixedExit, initialTrailingExit, loadAdapterSettings } from '../backtest/engine.js';
 import { atr as computeAtr } from '../backtest/indicators.js';
-import { fromSql, pnlFor, toSql } from '../cron/checkOpenTrades.js';
+import { fromSql, toSql } from '../cron/checkOpenTrades.js';
 import { MARKET_SYMBOLS, MINUTE_MS, fetchRecent15m, marketSymbol } from '../market/exchangeCandles.js';
+import { getDemoAccountUsd, positionSize } from '../risk/positionSize.js';
 import { checkRiskRules, checkSessionFilter, describeRiskRejection } from '../risk/riskEngine.js';
+import { closeResult } from '../simulation/tradeCosts.js';
 import { getStrategy } from '../strategies/index.js';
 
 const BAR_MS = 15 * MINUTE_MS;
@@ -111,14 +114,14 @@ function findEntry(strategy, adapter, candles, atrFor) {
   return null;
 }
 
-async function openTrade(env, { strategy, symbol, entry: e, riskPct, barClose, groupId }) {
+async function openTrade(env, { strategy, symbol, entry: e, riskPct, volume, barClose, groupId }) {
   // Ids follow from strategy, symbol and bar: a repeated run can't open twice.
   const suffix = `fwd-${strategy.key}-${symbol}-${barClose}`;
   const at = toSql(barClose);
   const exitMode = strategy.exit.mode === 'trailing' || strategy.exit.mode === 'levels_trailing' ? 'trailing' : 'fixed';
-  const volume = VOLUME[symbol];
   const factorState = JSON.stringify({ ...e.factors, origin: 'forward_test' });
-  const pnl = e.stopped ? pnlFor(e.direction, e.entry, e.sl, volume) : null;
+  const source = 'binance_testnet';
+  const result = e.stopped ? closeResult({ ...e, symbol, source, volume }, e.sl) : null;
 
   await env.DB.batch([
     env.DB.prepare(
@@ -126,11 +129,11 @@ async function openTrade(env, { strategy, symbol, entry: e, riskPct, barClose, g
        VALUES (?, ?, ?, ?, 1, ?, 'converted', ?, ?)`
     ).bind(`sig-${suffix}`, strategy.key, symbol, at, factorState, exitMode, at),
     env.DB.prepare(
-      `INSERT OR IGNORE INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_mode, timeframe, factor_state, position_group_id, risk_per_trade_pct, checked_until, opened_at, closed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'binance_testnet', ?, ?, ?, '15m', ?, ?, ?, ?, ?, ?)`
+      `INSERT OR IGNORE INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_price, costs, exit_mode, timeframe, factor_state, position_group_id, risk_per_trade_pct, checked_until, opened_at, closed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '15m', ?, ?, ?, ?, ?, ?)`
     ).bind(
-      `trd-${suffix}`, `sig-${suffix}`, symbol, e.direction, e.entry, e.sl, e.tp, volume,
-      e.stopped ? 'closed' : 'open', pnl, exitMode, factorState, groupId, riskPct, at, at, e.stopped ? at : null
+      `trd-${suffix}`, `sig-${suffix}`, symbol, e.direction, e.entry, e.sl, e.tp, volume, source,
+      e.stopped ? 'closed' : 'open', result?.pnl ?? null, result?.exitPrice ?? null, result?.costs ?? null, exitMode, factorState, groupId, riskPct, at, at, e.stopped ? at : null
     ),
   ]);
   await log(
@@ -172,6 +175,7 @@ async function runSymbol(env, symbol, now) {
   const inBar = results.filter((t) => marketSymbol(t.symbol) === symbol);
   await trailStops(env, inBar.filter((t) => t.status === 'open'), adapterFor, candles, atrFor);
 
+  const accountUsd = await getDemoAccountUsd(env);
   const opened = [];
   for (const group of GROUPS) {
     const legs = [];
@@ -197,12 +201,17 @@ async function runSymbol(env, symbol, now) {
         );
         continue;
       }
+      // A stop on the wrong side of the entry can't be sized and is no valid trade.
+      if (positionSize({ accountUsd, riskPct: row.risk_pct, ...entry }) == null) continue;
       legs.push({ strategy, entry, riskPct: row.risk_pct });
     }
     // Opened only after all legs are decided, so the second leg isn't blocked
     // by the position the first one just took.
     const groupId = `pos-fwd-${group[0]}-${symbol}-${barClose}`;
-    for (const leg of legs) opened.push(await openTrade(env, { ...leg, symbol, barClose, groupId }));
+    for (const leg of legs) {
+      const volume = positionSize({ accountUsd, riskPct: leg.riskPct, ...leg.entry, legs: legs.length });
+      opened.push(await openTrade(env, { ...leg, volume, symbol, barClose, groupId }));
+    }
   }
 
   await env.DB.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)')

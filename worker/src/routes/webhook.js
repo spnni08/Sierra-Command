@@ -27,6 +27,7 @@
 // also exists depends only on the risk engine, see below.
 import { evaluateSignal, getStrategy } from '../strategies/index.js';
 import { DEFAULT_EXIT } from '../strategies/shared.js';
+import { getDemoAccountUsd, positionSize } from '../risk/positionSize.js';
 import { checkRiskRules, checkSessionFilter, describeRiskRejection } from '../risk/riskEngine.js';
 import { berlinDateParts, berlinDayRangeUtc } from '../lib/berlinDay.js';
 import { runIctMtfPipeline } from '../ai/ictMtfPipeline.js';
@@ -377,10 +378,18 @@ async function processWebhook(request, env, strategyKey) {
     });
   }
 
-  const volume = Number(payload.volume) > 0 ? Number(payload.volume) : 0.01;
   const positionGroupId = makeId('pos');
-
   const { sl, tp, slSource, tpSource } = resolveBracket(strategy.exit, direction, entry, payload);
+
+  // Size follows the risk per trade, not the payload: a fixed volume risked
+  // dollars on BTC and a cent on SOL. The payload's volume only remains as
+  // fallback for a stop on the wrong side, where no risk can be computed.
+  const accountUsd = await getDemoAccountUsd(env);
+  const legs = slStrategy ? 2 : 1;
+  const fallbackVolume = Number(payload.volume) > 0 ? Number(payload.volume) : 0.01;
+  const sizeFor = (stop, riskPct) =>
+    positionSize({ accountUsd, riskPct, direction, entry, sl: stop, legs }) ?? fallbackVolume;
+  const volume = sizeFor(sl, riskContext.riskPerTradePct);
 
   const tradeId = makeId(`trd-${strategyKey}`);
   await env.DB.prepare(
@@ -410,18 +419,19 @@ async function processWebhook(request, env, strategyKey) {
 
     const { riskPerTradePct: pairedRiskPct } = await getStrategyRiskContext(env, slKey);
     const paired = resolveBracket(slStrategy.exit, direction, entry, payload);
+    const pairedVolume = sizeFor(paired.sl, pairedRiskPct);
     const pairedTradeId = makeId(`trd-${slKey}`);
     await env.DB.prepare(
       `INSERT INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_mode, timeframe, factor_state, position_group_id, risk_per_trade_pct, opened_at, closed_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'binance_testnet', 'open', NULL, ?, ?, ?, ?, ?, ?, NULL)`
     )
-      .bind(pairedTradeId, pairedSignalId, symbol, direction, entry, paired.sl, paired.tp, volume, dbExitMode(slStrategy.exit.mode), timeframe, factorState, positionGroupId, pairedRiskPct, ts)
+      .bind(pairedTradeId, pairedSignalId, symbol, direction, entry, paired.sl, paired.tp, pairedVolume, dbExitMode(slStrategy.exit.mode), timeframe, factorState, positionGroupId, pairedRiskPct, ts)
       .run();
 
     await logActivity(
       env,
       'binance',
-      `Webhook /webhook/${strategyKey} ${symbol} ${direction.toUpperCase()} ${volume} eröffnet @ ${entry} (paired ${slKey}, trailing, SL ${paired.slSource}, TP ${paired.tpSource})`,
+      `Webhook /webhook/${strategyKey} ${symbol} ${direction.toUpperCase()} ${pairedVolume} eröffnet @ ${entry} (paired ${slKey}, trailing, SL ${paired.slSource}, TP ${paired.tpSource})`,
       request
     );
 

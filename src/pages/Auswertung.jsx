@@ -5,6 +5,7 @@ import { todayBerlinDateStr } from '../lib/berlinDay';
 import { fmtUsd, fmtPct, fmtR, fmtRatio, fmtInt, fmtBerlinDateTime, REASON, compareByField, segBtn } from '../lib/statsFormat';
 import StatusPanel from '../api/StatusPanel';
 import SessionOverview from '../components/SessionOverview';
+import { FormerTrades, StatsTotal } from '../components/StatsSummary';
 import StrategyDetailModal from '../components/StrategyDetailModal';
 
 // Every symbol this app's backtest/live/demo pipeline actually knows about
@@ -361,6 +362,7 @@ export default function Auswertung() {
   const statsQ = useFetch(loadStats, [loadStats]);
 
   const rows = useMemo(() => statsQ.data?.rows ?? [], [statsQ.data]);
+  const summary = !statsQ.loading && !statsQ.error ? statsQ.data?.summary : null;
   const sortedRows = useMemo(
     () => [...rows].sort((a, b) => compareByField(a, b, sort.key, sort.dir)),
     [rows, sort]
@@ -436,6 +438,8 @@ export default function Auswertung() {
 
       <StatusPanel loading={statsQ.loading} error={statsQ.error} onRetry={statsQ.reload} />
 
+      {summary && <StatsTotal summary={summary} isBacktest={source === 'backtest'} />}
+
       {!statsQ.loading && !statsQ.error && rows.length === 0 && (
         <div style={{ background: 'var(--panel)', padding: '14px 16px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>
           {REASON.noTrades}
@@ -469,6 +473,8 @@ export default function Auswertung() {
       {!statsQ.loading && !statsQ.error && rows.some((r) => r.tradeCount > 0) && (
         <SessionOverview rows={sortedRows} onOpenDetail={openStrategyDetail} />
       )}
+
+      {summary && <FormerTrades summary={summary} />}
 
       {openStrategyId && (
         <StrategyDetailModal

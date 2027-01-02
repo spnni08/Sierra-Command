@@ -148,6 +148,7 @@ describe('GET /api/risk-settings', () => {
     const res = await handleApiRoute(new Request(url), url, env);
     expect((await res.json()).data).toEqual({
       autoTradingEnabled: true, maxOpenPositions: 5, dailyLossLimitPct: 3, tradingHoursStartUtc: 0, tradingHoursEndUtc: 24,
+      demoAccountUsd: 10_000,
     });
   });
 });

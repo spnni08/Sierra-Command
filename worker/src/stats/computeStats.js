@@ -13,10 +13,9 @@
 // per source:
 //   - backtest_trades has an explicit exit_price: diff = direction==='long'
 //     ? exit-entry : entry-exit.
-//   - live/demo `trades` has no fill-price column, only pnl — but pnlFor()
-//     (checkOpenTrades.js/execution-engine.js) has no fee/spread deduction,
-//     so diff = pnl / volume recovers the exact same value with no
-//     estimation (pnl = diff*volume by construction there).
+//   - live/demo: diff = pnl / volume, so R includes the costs wherever pnl
+//     does (trades.costs is set). Older trades have pnl = price move * volume,
+//     their R is before costs.
 // `diff` is null when it can't be derived exactly (e.g. volume is 0) —
 // every RR-derived field below then stays null for that trade rather than
 // guessing.
@@ -39,6 +38,43 @@ function expectancy(winRate, lossRate, avgWin, avgLoss) {
   if (winRate > 0 && avgWin == null) return null;
   if (lossRate > 0 && avgLoss == null) return null;
   return winRate * (avgWin ?? 0) - lossRate * (avgLoss ?? 0);
+}
+
+/** Realized R of one trade, or null without a usable stop. Merged ideas carry their own `r`. */
+export function realizedR(t) {
+  if (t.r !== undefined) return t.r;
+  return t.sl != null && t.entry !== t.sl && t.diff != null ? t.diff / Math.abs(t.entry - t.sl) : null;
+}
+
+/** 'crypto_ict_smc_sl' -> 'crypto_ict_smc': both variants trade the same signal. */
+export function baseStrategyId(strategyId) {
+  return strategyId == null ? null : String(strategyId).replace(/_sl$/, '');
+}
+
+/**
+ * Merges the normal and the "(SL)" trade of one signal into one idea, so a
+ * total doesn't count it twice. R is the average of the variants, the same rule
+ * as the daily loss limit (risk/riskEngine.js); pnl is their sum, because they
+ * share the position size (risk/positionSize.js). Trades from before
+ * position_group_id existed are paired by strategy, market, direction and entry
+ * time. An idea of which only one variant has closed counts with that one.
+ */
+export function mergeVariants(trades) {
+  const ideas = new Map();
+  for (const t of trades) {
+    const base = baseStrategyId(t.strategyId);
+    const key = t.positionGroupId ?? (base && t.openedAt ? [base, normalizeSymbol(t.symbol), t.direction, t.openedAt].join('|') : t.id);
+    const legs = ideas.get(key);
+    if (legs) legs.push(t);
+    else ideas.set(key, [t]);
+  }
+  const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+  return [...ideas.values()].map((legs) => ({
+    ...legs[0],
+    pnl: legs.reduce((sum, t) => sum + t.pnl, 0),
+    r: mean(legs.map(realizedR).filter((r) => r != null)),
+    closedAt: legs.map((t) => t.closedAt).reduce((a, b) => (b > a ? b : a)),
+  }));
 }
 
 export function computeStrategyStatsRow(trades) {
@@ -76,8 +112,8 @@ export function computeStrategyStatsRow(trades) {
     }
 
     const hasSl = t.sl != null && t.entry !== t.sl;
-    if (hasSl && t.diff != null) {
-      const r = t.diff / Math.abs(t.entry - t.sl);
+    const r = realizedR(t);
+    if (r != null) {
       realizedRSum += r;
       realizedRCount++;
       if (t.pnl > 0) {

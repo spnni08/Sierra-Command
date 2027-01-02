@@ -6,6 +6,7 @@ import { useFetch } from '../api/useFetch';
 import PnlChart from '../components/PnlChart';
 import StatusPanel from '../api/StatusPanel';
 import { StrategyStatsHeaderRow, StrategyStatsRow } from '../components/StrategyStatsTable';
+import { groupIdeas } from '../lib/ideas';
 
 function fmtNum(v, dec = 2) {
   if (v === null || v === undefined) return '—';
@@ -93,8 +94,10 @@ function computeTrailingStats(closedTrades, days) {
   const cutoff = Date.now() - days * 86_400_000;
   const inWindow = closedTrades.filter((t) => t.closed_at && parseDbTimestamp(t.closed_at).getTime() >= cutoff);
   if (inWindow.length === 0) return null;
-  const wins = inWindow.filter((t) => (t.pnl ?? 0) > 0).length;
-  return { winRate: wins / inWindow.length, count: inWindow.length };
+  // The normal and the SL variant of one signal count once, by their sum.
+  const ideas = groupIdeas(inWindow);
+  const wins = ideas.filter((legs) => legs.reduce((sum, t) => sum + (t.pnl ?? 0), 0) > 0).length;
+  return { winRate: wins / ideas.length, count: ideas.length };
 }
 
 function segBtn(active) {
@@ -218,7 +221,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         {
           label: 'Trefferquote 30 T.',
           val: trailing30 ? fmtPct(trailing30.winRate) : '—',
-          sub: trailing30 ? `${trailing30.count} Trades` : 'Keine geschlossenen Trades in 30 Tagen',
+          sub: trailing30 ? `${trailing30.count} Handelsideen` : 'Keine geschlossenen Trades in 30 Tagen',
         },
         { label: 'Offenes Risiko', val: '—', sub: 'Keine Margin-/Limit-Datenquelle vorhanden', accent: true },
       ];
