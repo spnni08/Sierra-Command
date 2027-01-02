@@ -142,6 +142,21 @@ jobs:
             echo "trades.timeframe already present — skipping."
           fi
 
+          echo "Probing trades.current_sl..."
+          set +e
+          npx wrangler d1 execute sierra-command-db --remote --command "SELECT current_sl, checked_until FROM trades LIMIT 1" >/tmp/probe_trades_current_sl.log 2>&1
+          TRADES_CURRENT_SL_PROBE=$?
+          set -e
+          if [ $TRADES_CURRENT_SL_PROBE -ne 0 ]; then
+            echo "trades.current_sl/checked_until missing — adding them (plain ADD COLUMN, nullable, no rebuild needed)."
+            npx wrangler d1 execute sierra-command-db --remote --command "
+              ALTER TABLE trades ADD COLUMN current_sl REAL;
+              ALTER TABLE trades ADD COLUMN checked_until TEXT;
+            "
+          else
+            echo "trades.current_sl already present — skipping."
+          fi
+
           echo "Probing backtest_trades.timeframe..."
           set +e
           npx wrangler d1 execute sierra-command-db --remote --command "SELECT timeframe FROM backtest_trades LIMIT 1" >/tmp/probe_backtest_trades_timeframe.log 2>&1

@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS trades (
   -- — this column always keeps exactly what was received/computed, nothing
   -- is rewritten on write.
   timeframe TEXT,
+  -- Trailing trades only: the stop as trailed so far. `sl` keeps the initial
+  -- stop, because R is computed from it. NULL = not moved yet.
+  current_sl REAL,
+  -- Price history up to here has been checked for SL/TP (UTC), see
+  -- cron/checkOpenTrades.js. NULL = not checked since opened_at.
+  checked_until TEXT,
   -- Denormalized copy of the signal's matched/failed/missing factor
   -- telemetry at the moment this trade opened (see routes/webhook.js's
   -- processWebhook and strategies/shared.js's evaluateFactors) — lets a

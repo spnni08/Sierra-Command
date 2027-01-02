@@ -78,15 +78,17 @@ function swingPoints(candles, left, right) {
 }
 
 // Most recently confirmed swing (confirmedIdx <= atOrBeforeIdx) in a
-// confirmedIdx-sorted list — linear scan is fine at this engine's candle
-// counts (low thousands at most, see routes/backtest.js's own comment).
+// confirmedIdx-sorted list. Binary search: this runs for every bar, and 30
+// days of 15m candles are 2880 bars.
 function lastConfirmedAtOrBefore(sortedSwings, atOrBeforeIdx) {
-  let result = null;
-  for (const s of sortedSwings) {
-    if (s.confirmedIdx > atOrBeforeIdx) break;
-    result = s;
+  let lo = 0;
+  let hi = sortedSwings.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sortedSwings[mid].confirmedIdx <= atOrBeforeIdx) lo = mid + 1;
+    else hi = mid;
   }
-  return result;
+  return lo > 0 ? sortedSwings[lo - 1] : null;
 }
 
 // Simple in-memory HTF bias, resampled from this same candle series (no
