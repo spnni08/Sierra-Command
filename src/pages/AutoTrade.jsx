@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { SESSIONS, NEWSLV } from '../data/mockData';
+import { SESSIONS, NEWSLV } from '../data/markets';
 import { fetchStrategies, fetchRiskSettings, putRiskSettings, putStrategySettings, patchStrategyActive } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import StatusPanel from '../api/StatusPanel';

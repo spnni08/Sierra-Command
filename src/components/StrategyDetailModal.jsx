@@ -60,7 +60,8 @@ function SortHeaderSmall({ label, sortKey, sort, onSort, align }) {
   );
 }
 
-const GROUP_GRID = '1fr 90px 110px 80px 110px 90px 110px 140px';
+const GROUP_MIN_WIDTH = 916;
+const GROUP_GRID = 'minmax(110px,1fr) 90px 110px 80px 110px 90px 110px 140px';
 
 // Shared table for the "Nach Asset" and "Nach Session" tabs — same columns,
 // same sort logic (compareByField, reused from Auswertung.jsx's main table),
@@ -71,7 +72,7 @@ function GroupTable({ rows, labelKey, labelHeader, sort, onSort }) {
   const sorted = useMemo(() => [...rows].sort((a, b) => compareByField(a, b, sort.key, sort.dir)), [rows, sort]);
   return (
     <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflow: 'auto' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, gap: 8, padding: '4px 10px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, minWidth: GROUP_MIN_WIDTH, gap: 8, padding: '4px 10px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
         <SortHeaderSmall label={labelHeader} sortKey={labelKey} sort={sort} onSort={onSort} />
         <SortHeaderSmall label="TRADES" sortKey="tradeCount" sort={sort} onSort={onSort} align="right" />
         <SortHeaderSmall label="PNL" sortKey="pnlTotalUsd" sort={sort} onSort={onSort} align="right" />
@@ -85,7 +86,7 @@ function GroupTable({ rows, labelKey, labelHeader, sort, onSort }) {
         <div style={{ padding: '14px 10px', color: 'var(--txt2)' }}>{REASON.noTrades}</div>
       )}
       {sorted.map((row) => (
-        <div key={row[labelKey]} style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)' }}>
+        <div key={row[labelKey]} style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, minWidth: GROUP_MIN_WIDTH, gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)' }}>
           <div style={{ color: 'var(--txt)' }} title={row[labelKey] === '–' ? NO_SESSION_TOOLTIP : undefined}>{row[labelKey]}</div>
           <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtInt(row.tradeCount)}</div>
           <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtUsd(row.pnlTotalUsd)}</div>

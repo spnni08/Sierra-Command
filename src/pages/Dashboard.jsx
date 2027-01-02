@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { fetchTrades, fetchStrategies, fetchBacktestRuns, fetchPnlCalendar } from '../api/client';
 import { berlinDateParts } from '../lib/berlinDay';
 import { useFetch } from '../api/useFetch';
+import PnlChart from '../components/PnlChart';
 import StatusPanel from '../api/StatusPanel';
 import { StrategyStatsHeaderRow, StrategyStatsRow } from '../components/StrategyStatsTable';
 import { groupIdeas } from '../lib/ideas';
@@ -99,34 +100,6 @@ function computeTrailingStats(closedTrades, days) {
   return { winRate: wins / ideas.length, count: ideas.length };
 }
 
-// Real cumulative realized PnL over closed trades in the trailing N days —
-// deliberately NOT labeled "account equity"/"Kontostand": there is no
-// starting balance anywhere in the schema, so this is a trade-PnL curve,
-// not a balance history. Chronological, oldest first. Takes already-
-// windowed trades (see liveEquityTrades below) rather than filtering by
-// `days` itself, so the caller's window and the displayed label can never
-// drift apart the way the old hardcoded "90 Tage" title did.
-function EquityCurveFromTrades({ trades }) {
-  const inWindow = trades
-    .slice()
-    .sort((a, b) => parseDbTimestamp(a.closed_at) - parseDbTimestamp(b.closed_at));
-  if (inWindow.length === 0) return null;
-  const points = inWindow.reduce((acc, t) => [...acc, acc[acc.length - 1] + (t.pnl ?? 0)], [0]);
-  const min = Math.min(...points), max = Math.max(...points);
-  const pad = (max - min) * 0.1 || 1;
-  const lo = min - pad, hi = max + pad;
-  const w = 100, h = 100;
-  const path = points
-    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i / (points.length - 1)) * w} ${h - ((v - lo) / (hi - lo)) * h}`)
-    .join(' ');
-  const up = points[points.length - 1] >= points[0];
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%' }}>
-      <path d={path} fill="none" stroke={up ? 'var(--pos, #16a34a)' : 'var(--acc)'} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 function segBtn(active) {
   return {
     padding: '4px 12px', borderLeft: 0, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.06em',
@@ -159,17 +132,18 @@ export default function Dashboard({ goAutoSettings, goLog }) {
   // "Keine Kurve verfügbar" branch below, since backtest_runs stores only
   // summary metrics, no trade-by-trade history to plot.
   const EQUITY_WINDOW_DAYS = 90;
-  const liveEquityTrades = useMemo(() => {
-    const cutoff = Date.now() - EQUITY_WINDOW_DAYS * 86_400_000;
-    return (closedQ.data || []).filter(
-      (t) => t.closed_at && parseDbTimestamp(t.closed_at).getTime() >= cutoff
-    );
+  // `curve` is the realized PnL of every closed trade in the window, oldest
+  // first. Not an account balance: the schema has no starting balance.
+  const liveEquity = useMemo(() => {
+    const now = Date.now();
+    const curve = (closedQ.data || [])
+      .filter((t) => t.closed_at)
+      .map((t) => ({ at: parseDbTimestamp(t.closed_at).getTime(), pnl: t.pnl }))
+      .filter((t) => t.at >= now - EQUITY_WINDOW_DAYS * 86_400_000)
+      .sort((a, b) => a.at - b.at);
+    const spanDays = curve.length ? Math.max(1, Math.ceil((now - curve[0].at) / 86_400_000)) : null;
+    return { curve, spanDays, now };
   }, [closedQ.data]);
-  const liveEquitySpanDays = useMemo(() => {
-    if (liveEquityTrades.length === 0) return null;
-    const earliest = Math.min(...liveEquityTrades.map((t) => parseDbTimestamp(t.closed_at).getTime()));
-    return Math.max(1, Math.ceil((Date.now() - earliest) / 86_400_000));
-  }, [liveEquityTrades]);
 
   const loadStrategyStats = useCallback(
     () => Promise.all([fetchStrategies(), fetchBacktestRuns()]),
@@ -254,7 +228,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
 
   const equityTitle = isBacktest
     ? 'Equity-Kurve · Backtest'
-    : `Kumulierte PnL · ${liveEquitySpanDays ?? '—'} Tage (realisierte Trades)`;
+    : `Kumulierte PnL · ${liveEquity.spanDays ?? '—'} Tage (realisierte Trades)`;
 
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -297,8 +271,8 @@ export default function Dashboard({ goAutoSettings, goLog }) {
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
                 Keine Kurve verfügbar — backtest_runs speichert nur Kennzahlen, keine Trade-für-Trade-Historie
               </div>
-            ) : !closedQ.data ? null : liveEquityTrades.length > 0 ? (
-              <EquityCurveFromTrades trades={liveEquityTrades} />
+            ) : !closedQ.data ? null : liveEquity.curve.length > 0 ? (
+              <PnlChart trades={liveEquity.curve} endAt={liveEquity.now} unit="$" />
             ) : (
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
                 Keine geschlossenen Trades in den letzten 90 Tagen
@@ -374,14 +348,14 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           <StatusPanel loading={closedQ.loading} error={closedQ.error} onRetry={closedQ.reload} />
           {!closedQ.loading && !closedQ.error && (
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '4px 12px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 560 }}>
+              <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '4px 12px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 560 }}>
                 <div>ZEIT</div><div>SYMBOL</div><div>RICHTUNG</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>DAUER</div><div style={{ textAlign: 'right' }}>ERGEBNIS</div>
               </div>
               {recentClosedTrades.map((t, i, arr) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '5px 12px', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', minWidth: 560 }}>
-                  <div style={{ color: 'var(--txt2)' }}>{t.time}</div><div>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
-                  <div style={{ color: 'var(--txt2)' }}>{t.strategy}</div><div style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
-                  <div style={{ textAlign: 'right', color: t.neg ? 'var(--acc)' : 'var(--txt)' }}>{t.pnl}</div>
+                <div key={i} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '5px 12px', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', minWidth: 560 }}>
+                  <div data-label="Zeit" style={{ color: 'var(--txt2)' }}>{t.time}</div><div>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
+                  <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div><div data-label="Dauer" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
+                  <div className="sc-trade-pnl" style={{ textAlign: 'right', color: t.neg ? 'var(--acc)' : 'var(--txt)' }}>{t.pnl}</div>
                 </div>
               ))}
             </div>
