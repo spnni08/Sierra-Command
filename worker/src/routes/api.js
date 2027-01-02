@@ -8,7 +8,7 @@
 // there's no chicken-and-egg problem to route around by leaving this one
 // route open.
 
-import { signSettingsSession, signAppSession, hashPassword } from '../auth.js';
+import { signSettingsSession, hasSettingsSession, signAppSession, hashPassword } from '../auth.js';
 import { berlinDayRangeUtc, berlinMonthRangeUtc, berlinDateParts, berlinDayOfMonth, isValidDateStr } from '../lib/berlinDay.js';
 import { SESSION_KEYS } from '../lib/sessions.js';
 import { isRegisteredStrategy } from '../strategies/index.js';
@@ -21,19 +21,16 @@ export async function handleApiRoute(request, url, env) {
   // PUBLIC_PREFIXES comment for why this route has to stay unauthenticated).
   // Replaces the old raw-API_ACCESS_TOKEN paste flow (TokenGate.jsx) with a
   // real login form; the token it hands back is a signed session token that
-  // checkBearerToken (auth.js) accepts everywhere else, same as a PIN-unlock
-  // token.
+  // checkBearerToken (auth.js) accepts everywhere else.
   if (path === '/auth/login' && request.method === 'POST') {
     return handleLogin(request, env);
   }
 
   // PIN unlock for the Settings page. The PIN itself (SETTINGS_PIN) never
   // leaves the worker — a correct guess gets back a short-lived HMAC-signed
-  // session token (see auth.js's signSettingsSession) that the frontend
-  // stores client-side and treats as a soft gate for the Settings UI. There
-  // are no settings-mutating endpoints yet (credential add/rotate is still
-  // unimplemented — see getCredentials below), so there's nothing server-side
-  // left to check this token against beyond the unlock call itself.
+  // session token (see auth.js's signSettingsSession) that the frontend must
+  // send back on every PIN-protected route (/credentials below). Any future
+  // credential add/rotate route needs the same hasSettingsSession check.
   if (path === '/settings/unlock' && request.method === 'POST') {
     return handleSettingsUnlock(request, env);
   }
@@ -67,7 +64,12 @@ export async function handleApiRoute(request, url, env) {
   // encrypt-on-write flow, which is separate, larger work); this exists so
   // the Settings page can show real "connected" state instead of fabricated
   // account data.
+  // Needs the PIN unlock on top of the login. 403, not 401: the login itself
+  // is fine, and the frontend treats a 401 as "logged out".
   if (path === '/credentials' && request.method === 'GET') {
+    if (!(await hasSettingsSession(request, env))) {
+      return Response.json({ error: 'settings_locked' }, { status: 403 });
+    }
     return getCredentials(env);
   }
 
@@ -158,6 +160,7 @@ async function handleSettingsUnlock(request, env) {
   }
 
   const token = await signSettingsSession(env);
+  if (!token) return Response.json({ error: 'unauthorized' }, { status: 401 });
   return Response.json({ data: { token } });
 }
 
