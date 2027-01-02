@@ -53,10 +53,13 @@ const RULES = [
   [/^Webhook \/webhook\/(\S+) (\S+): AI-Entscheidung (.+)$/, ([, key, symbol, decision]) =>
     `${marketLabel(symbol)}: KI-Entscheidung ${decision} · ${strategyName(key)}`],
   [/^Webhook \/webhook\/(\S+): (?:(abgelehnt|Warnung) — )?(.+)$/, ([, key, verdict, text]) =>
-    `TradingView-Signal für ${strategyName(key)}${verdict === 'abgelehnt' ? ' abgelehnt' : ''}: ${SIGNAL_PROBLEM[text] ?? text}`],
+    `TradingView-Signal für ${strategyName(key)}${VERDICT[verdict] ?? ''}: ${SIGNAL_PROBLEM[text] ?? text}`],
   [/^Payload-Feld "(.+)" fehlt für (\S+) .*$/, ([, field, key]) =>
     `TradingView-Signal für ${strategyName(key)}: Angabe „${field}“ fehlt`],
 ];
+
+// A warning is logged only, the signal is still processed.
+const VERDICT = { abgelehnt: ' abgelehnt', Warnung: ' trotz Warnung verarbeitet' };
 
 const SIGNAL_PROBLEM = {
   'Secret fehlt': 'Passwort fehlt',
