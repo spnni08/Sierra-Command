@@ -147,8 +147,38 @@ describe('GET /api/risk-settings', () => {
     const url = new URL('https://x/api/risk-settings');
     const res = await handleApiRoute(new Request(url), url, env);
     expect((await res.json()).data).toEqual({
-      maxOpenPositions: 5, dailyLossLimitPct: 3, tradingHoursStartUtc: 0, tradingHoursEndUtc: 24,
+      autoTradingEnabled: true, maxOpenPositions: 5, dailyLossLimitPct: 3, tradingHoursStartUtc: 0, tradingHoursEndUtc: 24,
     });
+  });
+});
+
+describe('PUT /api/risk-settings', () => {
+  const put = (env, body) => {
+    const url = new URL('https://x/api/risk-settings');
+    return handleApiRoute(new Request(url, { method: 'PUT', body: JSON.stringify(body) }), url, env);
+  };
+
+  it('switching off really blocks new trades, switching on allows them again', async () => {
+    const env = createFakeD1();
+    expect((await (await put(env, { autoTradingEnabled: false })).json()).data.autoTradingEnabled).toBe(false);
+    expect((await checkRiskRules(env, { strategyActive: true })).reason).toBe('auto_trading_disabled');
+    await put(env, { autoTradingEnabled: true });
+    expect((await checkRiskRules(env, { strategyActive: true })).ok).toBe(true);
+  });
+
+  it('accepts 2.5 to 5 in 0.5 steps and rejects everything else without writing', async () => {
+    const env = createFakeD1();
+    for (const pct of [2.5, 3, 3.5, 4, 4.5, 5]) {
+      const res = await put(env, { dailyLossLimitPct: pct });
+      expect((await res.json()).data.dailyLossLimitPct).toBe(pct);
+    }
+    for (const body of [{ dailyLossLimitPct: 2.7 }, { dailyLossLimitPct: 0 }, { dailyLossLimitPct: 50 }, { autoTradingEnabled: 'false' },
+      { autoTradingEnabled: false, dailyLossLimitPct: 99 }, {}]) {
+      expect((await put(env, body)).status).toBe(400);
+    }
+    const url = new URL('https://x/api/risk-settings');
+    const { data } = await (await handleApiRoute(new Request(url), url, env)).json();
+    expect(data).toMatchObject({ dailyLossLimitPct: 5, autoTradingEnabled: true });
   });
 });
 

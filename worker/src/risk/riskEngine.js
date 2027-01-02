@@ -50,8 +50,11 @@ export async function countOpenPositions(env) {
 
 const DEFAULT_RISK_PER_TRADE_PCT = 1; // strategy_settings.risk_per_trade_pct's schema default
 
+// The limits selectable in Auto-Trade: 2.5 % to 5 % in steps of 0.5.
+export const DAILY_LOSS_LIMIT_OPTIONS_PCT = [2.5, 3, 3.5, 4, 4.5, 5];
+
 // One closed trade's result in percent: R multiple (realized price move /
-// stop distance) times the strategy's own "Risiko pro Trade" — a full stop
+// stop distance) times the strategy's own "Risiko pro Trade" at open time — a full stop
 // at 1 % risk is -1 %. There is no account balance anywhere in the schema,
 // so this is the only percentage that needs no invented base; it does NOT
 // depend on volume, and assumes each trade risked its configured percentage.
@@ -73,7 +76,8 @@ export async function getRealizedPctToday(env) {
   const dateStr = `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`;
   const { startUtc, endUtc } = berlinDayRangeUtc(dateStr);
   const { results } = await env.DB.prepare(
-    `SELECT COALESCE(t.position_group_id, t.id) AS pos_key, t.direction, t.entry, t.sl, t.volume, t.pnl, ss.risk_per_trade_pct
+    `SELECT COALESCE(t.position_group_id, t.id) AS pos_key, t.direction, t.entry, t.sl, t.volume, t.pnl,
+            COALESCE(t.risk_per_trade_pct, ss.risk_per_trade_pct) AS risk_per_trade_pct
      FROM trades t
      LEFT JOIN signals s ON s.id = t.signal_id
      LEFT JOIN strategy_settings ss ON ss.strategy_id = s.strategy_id
@@ -97,6 +101,7 @@ export async function getRealizedPctToday(env) {
 // GET /api/risk-settings, so the UI can't drift from the enforced values.
 export async function getRiskSettings(env) {
   return {
+    autoTradingEnabled: (await getAppSetting(env, 'auto_trading_enabled', 'true')) === 'true',
     maxOpenPositions: Number(await getAppSetting(env, 'max_open_positions', '5')),
     dailyLossLimitPct: Number(await getAppSetting(env, 'daily_loss_limit_pct', '2.5')),
     tradingHoursStartUtc: Number(await getAppSetting(env, 'trading_hours_start_utc', '6')),
@@ -117,6 +122,29 @@ function isWithinTradingHours(hour, start, end) {
   return hour >= start || hour < end;
 }
 
+// Changes only the global switch and/or the daily loss limit. Returns an
+// error code (nothing written) or null.
+export async function updateRiskSettings(env, body) {
+  const writes = [];
+  if (body?.autoTradingEnabled !== undefined) {
+    if (typeof body.autoTradingEnabled !== 'boolean') return 'invalid_auto_trading_enabled';
+    writes.push(['auto_trading_enabled', String(body.autoTradingEnabled)]);
+  }
+  if (body?.dailyLossLimitPct !== undefined) {
+    if (!DAILY_LOSS_LIMIT_OPTIONS_PCT.includes(body.dailyLossLimitPct)) return 'invalid_daily_loss_limit_pct';
+    writes.push(['daily_loss_limit_pct', String(body.dailyLossLimitPct)]);
+  }
+  if (writes.length === 0) return 'no_changes';
+  for (const [key, value] of writes) {
+    await env.DB.prepare(
+      `INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    )
+      .bind(key, value)
+      .run();
+  }
+  return null;
+}
+
 /**
  * Evaluates the global + per-strategy-active risk rules in order for one
  * accepted signal. Returns { ok: true } or { ok: false, reason: string,
@@ -126,7 +154,14 @@ function isWithinTradingHours(hour, start, end) {
  * it needs the caller's already-fetched strategy_settings row.
  */
 export async function checkRiskRules(env, { strategyActive }) {
-  const autoTradingEnabled = (await getAppSetting(env, 'auto_trading_enabled', 'true')) === 'true';
+  const {
+    autoTradingEnabled,
+    maxOpenPositions,
+    dailyLossLimitPct,
+    tradingHoursStartUtc: startHour,
+    tradingHoursEndUtc: endHour,
+  } = await getRiskSettings(env);
+
   if (!autoTradingEnabled) {
     return { ok: false, reason: 'auto_trading_disabled' };
   }
@@ -134,13 +169,6 @@ export async function checkRiskRules(env, { strategyActive }) {
   if (!strategyActive) {
     return { ok: false, reason: 'strategy_inactive' };
   }
-
-  const {
-    maxOpenPositions,
-    dailyLossLimitPct,
-    tradingHoursStartUtc: startHour,
-    tradingHoursEndUtc: endHour,
-  } = await getRiskSettings(env);
 
   if (Number.isFinite(maxOpenPositions)) {
     const openPositions = await countOpenPositions(env);

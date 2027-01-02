@@ -85,6 +85,10 @@ CREATE TABLE IF NOT EXISTS trades (
   -- own id here trivially standing in for the group — see riskEngine.js's
   -- countOpenPositions, which COALESCEs to trades.id when this is NULL.
   position_group_id TEXT,
+  -- strategy_settings.risk_per_trade_pct at open time, so changing the
+  -- setting later can't rewrite the daily loss (riskEngine.js). NULL for
+  -- trades opened before this column existed or without a strategy.
+  risk_per_trade_pct REAL,
   opened_at TEXT NOT NULL DEFAULT (datetime('now')),
   closed_at TEXT
 );

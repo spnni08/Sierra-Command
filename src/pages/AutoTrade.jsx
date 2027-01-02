@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SESSIONS, NEWSLV } from '../data/mockData';
-import { fetchStrategies, fetchRiskSettings, putStrategySettings, patchStrategyActive } from '../api/client';
+import { fetchStrategies, fetchRiskSettings, putRiskSettings, putStrategySettings, patchStrategyActive } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import StatusPanel from '../api/StatusPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -42,13 +42,15 @@ function newsThresholdFromIdx(idx) {
   return [0.3, 0.5, 0.6][idx] ?? 0.5;
 }
 
+// Muss zu DAILY_LOSS_LIMIT_OPTIONS_PCT im Worker (risk/riskEngine.js) passen.
+const LOSS_LIMIT_OPTIONS = [2.5, 3, 3.5, 4, 4.5, 5];
+
 // Werte kommen vom Worker (/api/risk-settings); ohne Antwort „—“ statt
 // fester Zahlen, die nicht zum Code passen.
 function limitRows(risk) {
   const hour = (h) => `${String(h).padStart(2, '0')}:00`;
   return [
     ['Max. gleichzeitige Positionen', risk ? risk.maxOpenPositions : '—'],
-    ['Tages-Verlustlimit', risk ? `−${risk.dailyLossLimitPct.toLocaleString('de-DE')} %` : '—'],
     ['Handelszeiten (global)', risk ? `${hour(risk.tradingHoursStartUtc)} – ${hour(risk.tradingHoursEndUtc)} UTC` : '—'],
   ];
 }
@@ -124,19 +126,37 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
 }
 
 export default function AutoTrade() {
-  const [auto, setAuto] = useState(true);
   const [strategies, setStrategies] = useState([]);
 
   const loadStrategies = useCallback(() => fetchStrategies(), []);
   const { data, loading, error, reload } = useFetch(loadStrategies, [loadStrategies]);
-  const { data: risk } = useFetch(fetchRiskSettings, []);
+  const { data: loadedRisk, error: riskError } = useFetch(fetchRiskSettings, []);
+  const [savedRisk, setSavedRisk] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  // Gezeigt wird immer der im Worker gespeicherte Stand, nie ein nur lokal
+  // umgelegter Schalter: danach richtet sich, ob der Bot wirklich handelt.
+  const risk = savedRisk ?? loadedRisk;
+  const auto = !!risk?.autoTradingEnabled;
+
+  const saveRisk = async (patch) => {
+    setSaving(true);
+    setSaveError(false);
+    try {
+      setSavedRisk(await putRiskSettings(patch));
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (Array.isArray(data)) setStrategies(data.map(toCardStrategy));
   }, [data]);
 
   const activeCount = strategies.filter(s => s.active).length;
-  const autoLabel = auto ? `AKTIV · ${activeCount} Strategien` : 'PAUSIERT';
+  const autoLabel = !risk ? (riskError ? 'UNBEKANNT' : '—') : auto ? `AKTIV · ${activeCount} Strategien` : 'PAUSIERT';
 
   const update = (i, patch) => {
     setStrategies(prev => {
@@ -166,7 +186,8 @@ export default function AutoTrade() {
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px' }}>
         <div style={{ fontSize: 13, fontWeight: 700 }}>Auto-Trade-Einstellungen</div>
         <div style={{ flex: 1 }} />
-        <button onClick={() => setAuto(a => !a)} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 0, padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'var(--txt)' }}>
+        {saveError && <div role="alert" style={{ fontSize: 11, color: 'var(--neg)' }}>Nicht gespeichert, bitte erneut versuchen</div>}
+        <button disabled={!risk || saving} onClick={() => saveRisk({ autoTradingEnabled: !auto })} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 0, padding: 0, cursor: 'pointer', opacity: saving ? 0.5 : 1, fontFamily: 'inherit', color: 'var(--txt)' }}>
           <span style={{ width: 34, height: 16, border: '1px solid var(--line2)', background: 'var(--panel3)', display: 'block', position: 'relative' }}>
             {auto
               ? <span style={{ position: 'absolute', top: 1, right: 1, width: 15, height: 12, background: 'var(--acc)', display: 'block' }} />
@@ -177,6 +198,19 @@ export default function AutoTrade() {
       </div>
 
       <div style={{ background: 'var(--panel)', padding: '11px 16px', display: 'flex', flexWrap: 'wrap', gap: 22 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+          <span style={{ color: 'var(--txt2)' }}>Tages-Verlustlimit</span>
+          {risk ? (
+            <select
+              value={risk.dailyLossLimitPct}
+              disabled={saving}
+              onChange={e => saveRisk({ dailyLossLimitPct: Number(e.target.value) })}
+              style={{ fontFamily: 'inherit', fontWeight: 600, background: 'var(--panel3)', color: 'var(--txt)', border: '1px solid var(--line2)', padding: '2px 4px' }}
+            >
+              {LOSS_LIMIT_OPTIONS.map(v => <option key={v} value={v}>−{v.toLocaleString('de-DE', { minimumFractionDigits: 1 })} %</option>)}
+            </select>
+          ) : <span style={{ fontWeight: 600 }}>—</span>}
+        </label>
         {limitRows(risk).map(([label, value]) => (
           <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>{label}</div><div style={{ fontWeight: 600 }}>{value}</div></div>
         ))}

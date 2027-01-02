@@ -183,6 +183,18 @@ jobs:
           else
             echo "trades.factor_state already present — skipping."
           fi
+
+          echo "Probing trades.risk_per_trade_pct..."
+          set +e
+          npx wrangler d1 execute sierra-command-db --remote --command "SELECT risk_per_trade_pct FROM trades LIMIT 1" >/tmp/probe_trades_risk.log 2>&1
+          TRADES_RISK_PROBE=$?
+          set -e
+          if [ $TRADES_RISK_PROBE -ne 0 ]; then
+            echo "trades.risk_per_trade_pct missing — adding it (plain ADD COLUMN, nullable, no rebuild needed)."
+            npx wrangler d1 execute sierra-command-db --remote --command "ALTER TABLE trades ADD COLUMN risk_per_trade_pct REAL"
+          else
+            echo "trades.risk_per_trade_pct already present — skipping."
+          fi
           npx wrangler d1 execute sierra-command-db --remote --command "CREATE INDEX IF NOT EXISTS idx_trades_position_group_id ON trades(position_group_id)"
 
           echo "Probing backtest_session_breakdown.session CHECK constraint..."
