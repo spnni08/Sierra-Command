@@ -90,13 +90,29 @@ describe('forward tests', () => {
     expect(expected.length).toBeGreaterThan(0);
 
     const live = trades.filter((t) => t.strategy_id === id && t.status === 'closed');
-    const view = (t) => `${t.opened_at} ${t.direction} ${t.entry.toFixed(1)} ${(t.pnl / t.volume).toFixed(0)}`;
+    const view = (t) => `${t.opened_at} ${t.direction} ${t.entry.toFixed(1)} ${t.exit_price.toFixed(0)}`;
     expect(live.map(view)).toEqual(
       expected.map((t) => view({
         opened_at: toSql(t.openedAt), direction: t.side, entry: t.entry,
-        pnl: (t.side === 'long' ? 1 : -1) * (t.exit - t.entry), volume: 1,
+        exit_price: t.exit,
       }))
     );
+  });
+
+  it('sizes every position for 1 % risk, shared by variants opened together, and charges costs', () => {
+    const byPosition = Map.groupBy(trades, (t) => t.position_group_id);
+    expect([...byPosition.values()].some((legs) => legs.length === 2)).toBe(true);
+    for (const legs of byPosition.values()) {
+      const riskUsd = legs.reduce((sum, t) => sum + Math.abs(t.entry - t.sl) * t.volume, 0);
+      expect(riskUsd).toBeCloseTo(100, 3); // 1 % of the 10,000 $ demo account
+    }
+    const closed = trades.filter((t) => t.status === 'closed');
+    for (const t of closed) {
+      const move = (t.direction === 'long' ? 1 : -1) * (t.exit_price - t.entry) * t.volume;
+      // BTC: 0.1 % fee and 0.01 % half spread per side.
+      expect(t.costs).toBeCloseTo((t.entry + t.exit_price) * t.volume * 0.0011, 6);
+      expect(t.pnl).toBeCloseTo(move - t.costs, 6);
+    }
   });
 
   it('keeps the initial stop and stores the trailed one separately', () => {

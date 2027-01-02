@@ -68,8 +68,12 @@ describe('checkOpenTrades', () => {
     vi.stubGlobal('fetch', krakenFeed(100, { [hitAt]: [100, 100, 88, 100] }));
     await insertTrade(db);
     const result = await checkOpenTrades({ DB: db }, NOW);
-    expect(result).toMatchObject({ checked: 1, errors: [], closed: [{ id: 'trd-1', reason: 'sl', fillPrice: 90, pnl: -20 }] });
-    expect(await getTrade(db)).toMatchObject({ status: 'closed', pnl: -20, closed_at: '2027-01-02 11:41:00' });
+    expect(result).toMatchObject({ checked: 1, errors: [], closed: [{ id: 'trd-1', reason: 'sl', fillPrice: 90 }] });
+    const trade = await getTrade(db);
+    expect(trade).toMatchObject({ status: 'closed', exit_price: 90, closed_at: '2027-01-02 11:41:00' });
+    // (100 + 90) * 2 BTC * (0.1 % fee + 0.01 % half spread)
+    expect(trade.costs).toBeCloseTo(0.418, 9);
+    expect(trade.pnl).toBeCloseTo(-20.418, 9);
     const log = await db.prepare('SELECT * FROM activity_log').first();
     expect(log.message).toMatch(/SL hit/);
     expect(log.related_trade_id).toBe('trd-1');

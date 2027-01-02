@@ -29,6 +29,7 @@
 // shows them greyed out "noch nicht aktiv" instead of pretending they work.
 import { sessionOf } from '../lib/sessions.js';
 import { berlinDayRangeUtc, berlinDateParts } from '../lib/berlinDay.js';
+import { DEFAULT_RISK_PER_TRADE_PCT, getDemoAccountUsd } from './positionSize.js';
 
 async function getAppSetting(env, key, fallback) {
   const row = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(key).first();
@@ -48,16 +49,13 @@ export async function countOpenPositions(env) {
   return new Set(results.map((r) => r.pos_key)).size;
 }
 
-const DEFAULT_RISK_PER_TRADE_PCT = 1; // strategy_settings.risk_per_trade_pct's schema default
-
 // The limits selectable in Auto-Trade: 2.5 % to 5 % in steps of 0.5.
 export const DAILY_LOSS_LIMIT_OPTIONS_PCT = [2.5, 3, 3.5, 4, 4.5, 5];
 
 // One closed trade's result in percent: R multiple (realized price move /
 // stop distance) times the strategy's own "Risiko pro Trade" at open time — a full stop
-// at 1 % risk is -1 %. There is no account balance anywhere in the schema,
-// so this is the only percentage that needs no invented base; it does NOT
-// depend on volume, and assumes each trade risked its configured percentage.
+// at 1 % risk is -1 %, plus its costs for trades closed since pnl is stored
+// after costs. It does NOT depend on volume.
 // Without a usable stop, R can't be computed: a loss then counts as one full
 // stop (cautious — this is a safety limit), anything else as 0.
 export function tradeResultPct({ direction, entry, sl, volume, pnl, risk_per_trade_pct }) {
@@ -106,6 +104,7 @@ export async function getRiskSettings(env) {
     dailyLossLimitPct: Number(await getAppSetting(env, 'daily_loss_limit_pct', '2.5')),
     tradingHoursStartUtc: Number(await getAppSetting(env, 'trading_hours_start_utc', '0')),
     tradingHoursEndUtc: Number(await getAppSetting(env, 'trading_hours_end_utc', '24')),
+    demoAccountUsd: await getDemoAccountUsd(env),
   };
 }
 
