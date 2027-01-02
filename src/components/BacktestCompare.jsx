@@ -49,10 +49,12 @@ export default function BacktestCompare({ run }) {
   }
 
   const closed = run.trades.filter((t) => t.reason !== 'period_end');
+  // The run ends at a UTC day, the forward figures at a Berlin one.
+  const sameDays = closed.filter((t) => berlinDay(t.closedAt) >= from && berlinDay(t.closedAt) <= to);
   const asset = forwardQ.data?.byAsset?.find((a) => a.symbol === symbol);
   const columns = [
     ['Backtest gesamt', summarize(closed)],
-    ['Backtest gleiche Tage', summarize(closed.filter((t) => berlinDay(t.closedAt) >= from))],
+    ['Backtest gleiche Tage', summarize(sameDays)],
     ['Forward-Test', asset ? { ...asset, avgR: asset.avgRealizedRR } : { tradeCount: 0, winRate: null, pnlTotalR: null, avgR: null }],
   ];
   const rows = [
