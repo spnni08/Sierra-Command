@@ -26,7 +26,7 @@
 // Everything else under /api, plus /binance, /oanda, /simulation, /backtest,
 // requires the bearer token. /webhook has its own check — see
 // routes/webhook.js's checkWebhookSecret and the comment in index.js.
-const PUBLIC_PREFIXES = ['/health', '/coingecko', '/twelvedata', '/wavescout', '/api/public', '/api/auth/login'];
+const PUBLIC_PREFIXES = ['/health', '/coingecko', '/twelvedata', '/quotes', '/wavescout', '/api/public', '/api/auth/login'];
 
 export function isPublicPath(pathname) {
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(prefix));

@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchCryptoPrices, fetchForexIndexPrices } from '../api/client';
+import { fetchQuotes } from '../api/client';
+import { fmtClock } from '../lib/pnlFormat';
 
 const TICKER_POLL_MS = 20_000;
 
-// Label + our-own-symbol pairs for the header's "MÄRKTE" ticker — same
-// symbol coverage as useLiveTradePnl's CRYPTO_SYMBOLS/FOREX_INDEX_SYMBOLS
-// (the small stable subset each covers), split by which worker price proxy
-// serves them.
-const TICKER_CRYPTO = [
+// The header's "MÄRKTE" ticker. The two indices show the real index like the
+// charts do; if that source is down, `fallback` shows the ETF under its own
+// name — SPY is not "S&P 500", its price is about a tenth of the index.
+const TICKER_ROWS = [
   { sym: 'BTC/USD', symbol: 'BTC', dec: 2 },
   { sym: 'ETH/USD', symbol: 'ETH', dec: 2 },
   { sym: 'SOL/USD', symbol: 'SOL', dec: 2 },
-];
-const TICKER_FOREX_INDEX = [
   { sym: 'EUR/USD', symbol: 'EURUSD', dec: 5 },
-  { sym: 'S&P 500', symbol: 'SPX500', dec: 2 },
-  { sym: 'NAS 100', symbol: 'NAS100', dec: 2 },
+  { sym: 'S&P 500', symbol: 'SPX', dec: 2, fallback: { sym: 'SPY (ETF)', symbol: 'SPX500' } },
+  { sym: 'NAS 100', symbol: 'NDX', dec: 2, fallback: { sym: 'QQQ (ETF)', symbol: 'NAS100' } },
 ];
-const TICKER_ROWS = [...TICKER_CRYPTO, ...TICKER_FOREX_INDEX];
 
 function fmtTickerPrice(v, dec) {
   if (!Number.isFinite(v)) return '—';
@@ -27,49 +24,43 @@ function fmtTickerPrice(v, dec) {
 
 function fmtTickerChg(pct) {
   if (!Number.isFinite(pct)) return '—';
-  const s = Math.abs(pct * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = Math.abs(pct).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (pct >= 0 ? '+' : '−') + s + '%';
 }
 
-// Was a static mock array (src/data/mockData.js's TICKER) never wired to
-// any API — a different root cause than the rest of the app's fetch-once
-// bug, since this data was never fetched at all. Polls the same worker
-// price proxies useLiveTradePnl uses, every 20s. `chg` is the % move since
-// the previous poll tick (the worker proxies only return a current price,
-// no daily-change field), so it reads "—" until the second tick.
+// Change is over 24h (crypto, EUR/USD) or since the previous close (indices) —
+// the tooltip says which.
+function toTickerRow(row, quotes) {
+  const useFallback = !quotes[row.symbol] && row.fallback && quotes[row.fallback.symbol];
+  const shown = useFallback ? row.fallback : row;
+  const q = quotes[shown.symbol];
+  return {
+    key: row.symbol,
+    sym: shown.sym,
+    price: fmtTickerPrice(q?.price, row.dec),
+    chg: fmtTickerChg(q?.changePct),
+    staleSince: q?.stale ? fmtClock(q.asOf) : null,
+    title: q ? (q.changeBasis === '24h' ? 'Änderung in den letzten 24 Stunden' : 'Änderung seit dem letzten Börsenschluss') : 'Kein Kurs verfügbar',
+  };
+}
+
 function useTickerPrices() {
-  const [prices, setPrices] = useState({}); // symbol -> price|null
-  const [changes, setChanges] = useState({}); // symbol -> pct change since last tick|null
-  // Real round-trip time of this same poll's Promise.all, in ms — this is
-  // what the header's "LATENZ" figure shows. fetchLivePrices() never
-  // throws (see api/client.js), so this measures actual request duration
-  // even when a price comes back null, not just the happy path.
+  const [quotes, setQuotes] = useState({});
+  // Real round-trip time of this poll in ms — the header's "LATENZ" figure.
   const [latencyMs, setLatencyMs] = useState(null);
-  const prevRef = useRef({});
 
   useEffect(() => {
     let cancelled = false;
 
     async function poll() {
       const t0 = performance.now();
-      const [cryptoPrices, forexIndexPrices] = await Promise.all([
-        fetchCryptoPrices(TICKER_CRYPTO.map((r) => r.symbol)),
-        fetchForexIndexPrices(TICKER_FOREX_INDEX.map((r) => r.symbol)),
-      ]);
+      const next = await fetchQuotes(TICKER_ROWS.map((r) => r.symbol));
       if (cancelled) return;
       setLatencyMs(Math.round(performance.now() - t0));
-      const next = { ...cryptoPrices, ...forexIndexPrices };
-      const prev = prevRef.current;
-      const nextChanges = {};
-      for (const { symbol } of TICKER_ROWS) {
-        const p = next[symbol], prevP = prev[symbol];
-        nextChanges[symbol] = Number.isFinite(p) && Number.isFinite(prevP) && prevP !== 0
-          ? (p - prevP) / prevP
-          : null;
-      }
-      prevRef.current = next;
-      setPrices(next);
-      setChanges(nextChanges);
+      // Only ask for the ETFs when needed: their source has a small daily quota.
+      const etfs = TICKER_ROWS.filter((r) => r.fallback && !next[r.symbol]).map((r) => r.fallback.symbol);
+      const etfQuotes = await fetchQuotes(etfs);
+      if (!cancelled) setQuotes({ ...next, ...etfQuotes });
     }
 
     poll();
@@ -81,11 +72,7 @@ function useTickerPrices() {
   }, []);
 
   return {
-    rows: TICKER_ROWS.map((r) => ({
-      sym: r.sym,
-      price: fmtTickerPrice(prices[r.symbol], r.dec),
-      chg: fmtTickerChg(changes[r.symbol]),
-    })),
+    rows: TICKER_ROWS.map((r) => toTickerRow(r, quotes)),
     latencyLabel: latencyMs == null ? '—' : `${latencyMs} ms`,
   };
 }
@@ -275,14 +262,15 @@ export default function Header({ page, setPage }) {
         </div>
       </div>
 
-      <div className="sc-ticker" style={{ display: 'flex', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
+      <div className="sc-ticker" style={{ display: 'flex', whiteSpace: 'nowrap', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
           <div style={{ padding: '0 10px', color: 'var(--txt3)', letterSpacing: '0.08em', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>MÄRKTE</div>
           {ticker.map(t => (
-            <div key={t.sym} style={{ padding: '0 11px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
+            <div key={t.key} title={t.title} style={{ flexShrink: 0, padding: '0 11px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
               <span style={{ color: 'var(--txt2)' }}>{t.sym}</span>{' '}
               <span style={{ color: 'var(--txt)' }}>{t.price}</span>{' '}
               <span style={{ color: 'var(--txt3)' }}>{t.chg}</span>
+              {t.staleSince && <span style={{ color: 'var(--neg)' }}> Stand {t.staleSince}</span>}
             </div>
           ))}
         </div>

@@ -20,6 +20,10 @@ account from WAVESCOUT (so D1's daily quota isn't shared).
   is set
 - `GET /oanda/account-status` — OANDA practice account summary;
   `not_configured` until `OANDA_API_TOKEN`/`OANDA_ACCOUNT_ID` are set
+- `GET /quotes?symbol=BTC,EURUSD` — current price and change for the header
+  ticker and floating P/L (`BTC`, `ETH`, `SOL`, `EURUSD`, `SPX`, `NDX`, and the
+  SPY/QQQ ETFs as `SPX500`/`NAS100`). If a source fails, the last known price
+  comes back with `stale: true`. Sources and limits: `src/market/quotes.js`.
 - `GET /alphavantage/candles?symbol=EURUSD&interval=daily` — forex and
   index candles via Alpha Vantage. `symbol` is one of `EURUSD` (forex) or
   `SP500`/`SPX`/`NASDAQ`/`NDX` (index, tracked via the SPY/QQQ ETF proxies

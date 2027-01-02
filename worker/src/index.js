@@ -2,6 +2,7 @@ import { handleBinanceRoute } from './routes/binance.js';
 import { handleOandaRoute } from './routes/oanda.js';
 import { handleCoinGeckoRoute } from './routes/coingecko.js';
 import { handleTwelveDataRoute } from './routes/twelvedata.js';
+import { handleQuotesRoute } from './routes/quotes.js';
 import { handleApiRoute } from './routes/api.js';
 import { handlePublicRoute } from './routes/public.js';
 import { handleSimulationRoute } from './routes/simulation.js';
@@ -59,6 +60,8 @@ export default {
         response = await handleCoinGeckoRoute(request, url, env);
       } else if (url.pathname.startsWith('/twelvedata')) {
         response = await handleTwelveDataRoute(request, url, env);
+      } else if (url.pathname.startsWith('/quotes')) {
+        response = await handleQuotesRoute(request, url, env);
       } else if (url.pathname.startsWith('/api/public')) {
         response = await handlePublicRoute(url, env);
       } else if (url.pathname.startsWith('/api')) {

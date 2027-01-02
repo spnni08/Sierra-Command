@@ -1,7 +1,6 @@
 // Thin fetch helper for the Cloudflare Worker + D1 backend: structural data
 // (strategies, trades, activity log, backtest runs) plus the live current-
-// price proxies (/coingecko/price, /twelvedata/price) used for mark-to-
-// market P/L on open trades.
+// price quotes (/quotes) used for the ticker and mark-to-market P/L.
 
 const BASE_URL = 'https://sierra-command-worker.vinhehemar.workers.dev';
 
@@ -50,7 +49,7 @@ function authHeaders() {
 // against on the worker side for these — see worker/src/auth.js's
 // PUBLIC_PREFIXES) and never trigger the 401-clears-token reset below, since
 // they can't 401 for a bad token in the first place.
-const PUBLIC_PATH_PREFIXES = ['/coingecko', '/twelvedata', '/api/public'];
+const PUBLIC_PATH_PREFIXES = ['/quotes', '/api/public'];
 function isPublicPath(path) {
   return PUBLIC_PATH_PREFIXES.some((p) => path.startsWith(p));
 }
@@ -257,38 +256,26 @@ export async function unlockSettingsPin(pin) {
   return body.data?.token || null;
 }
 
-// Live current prices for open-trade P/L, keyed by our own symbol strings
-// (not the upstream provider's). Never throws for a "no live price for this
-// symbol" situation — that's an honest per-symbol gap (unsupported symbol,
-// provider not configured, upstream error), not a transport failure, so
-// callers get back a {symbol: price|null} map and render "–" for any null
-// rather than crashing the whole table.
-async function fetchLivePrices(path, symbols) {
+// Current quotes from the worker's /quotes (see worker/src/market/quotes.js):
+// { symbol: { price, changePct, changeBasis, source, asOf, stale } | null }.
+// Never throws. If the worker can't be reached, or has no price, the last
+// quote seen in this tab is returned marked stale, so a failed poll never
+// silently drops a position out of the floating P/L.
+const lastQuotes = {};
+
+export async function fetchQuotes(symbols) {
   if (symbols.length === 0) return {};
-  const qs = `?symbol=${encodeURIComponent(symbols.join(','))}`;
+  let quotes = {};
   try {
-    const res = await fetch(`${BASE_URL}${path}${qs}`);
-    if (!res.ok) return Object.fromEntries(symbols.map((s) => [s, null]));
-    const body = await res.json();
-    if (body.status === 'not_configured' || body.error) {
-      return Object.fromEntries(symbols.map((s) => [s, null]));
-    }
-    return body.data?.prices || Object.fromEntries(symbols.map((s) => [s, null]));
+    const res = await fetch(`${BASE_URL}/quotes?symbol=${encodeURIComponent(symbols.join(','))}`);
+    if (res.ok) quotes = (await res.json()).data?.quotes ?? {};
   } catch {
-    return Object.fromEntries(symbols.map((s) => [s, null]));
+    // unreachable — handled below like a missing quote
   }
-}
-
-// BTC/ETH/SOL (and their USDT-suffixed trade-row spellings) — see
-// routes/coingecko.js's SYMBOL_TO_ID.
-export function fetchCryptoPrices(symbols) {
-  return fetchLivePrices('/coingecko/price', symbols);
-}
-
-// EURUSD/SPX500/NAS100 — the simulated-OANDA instruments — see
-// routes/twelvedata.js's SYMBOL_MAP.
-export function fetchForexIndexPrices(symbols) {
-  return fetchLivePrices('/twelvedata/price', symbols);
+  return Object.fromEntries(symbols.map((s) => {
+    if (quotes[s]) lastQuotes[s] = quotes[s];
+    return [s, quotes[s] ?? (lastQuotes[s] ? { ...lastQuotes[s], stale: true } : null)];
+  }));
 }
 
 export async function patchStrategyActive(strategyId, active) {
