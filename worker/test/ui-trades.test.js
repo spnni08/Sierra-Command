@@ -62,6 +62,7 @@ describe('UI activity text', () => {
       'Webhook /webhook/ict_sweep_mss_sl BTCUSDT: Signal angenommen, aber kein Trade — Session "outside" nicht in Strategie-Session-Filter (london, new_york)':
         'BTC/USD: Signal, aber kein Trade: Session Außerhalb ist für diese Strategie nicht freigegeben (erlaubt: London, New York) · ICT Sweep (SL)',
       'Webhook /webhook/old_one: abgelehnt — falsches Secret': 'TradingView-Signal für old one abgelehnt: falsches Passwort',
+      'Webhook /webhook/old_one: Warnung — Secret fehlt': 'TradingView-Signal für old one trotz Warnung verarbeitet: Passwort fehlt',
     };
     for (const [message, text] of Object.entries(cases)) expect(activityText(message)).toBe(text);
   });
