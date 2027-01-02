@@ -53,9 +53,10 @@ export function checkBacktestRun({ trades, candles, options, minMeaningfulTrades
   }
   const positiveSections = sections.filter((s) => sum(s.rs) > 0).length;
 
-  // Bought at the first candle's open, sold at the last close, same fee and
-  // slippage per side as the trades.
-  const perSide = (options.fee_pct + options.slippage_pct) / 100;
+  // Bought at the first candle's open, sold at the last close, at the rate the
+  // trades paid on average per side: fee, slippage and the market's spread.
+  const turnover = sum(trades.map((t) => (t.entry + t.exit) * t.volume));
+  const perSide = turnover > 0 ? sum(trades.map((t) => t.costs)) / turnover : (options.fee_pct + options.slippage_pct) / 100;
   return {
     verdict: verdict({ count: trades.length, min: minMeaningfulTrades, gross, net, positiveSections }),
     gross,

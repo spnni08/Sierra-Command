@@ -8,7 +8,7 @@ function run(rs, { costR = 0.1, min = 30 } = {}) {
     candles: Array.from({ length: 101 }, (_, i) => [i * DAY, 100 - i * 0.2, 101, 79, 100 - i * 0.2]),
     options: { capital: 10_000, risk_pct: 1, fee_pct: 0.1, slippage_pct: 0 },
     minMeaningfulTrades: min,
-    trades: rs.map((r, i) => ({ r, pnl: r * 100, costs: costR * 100, openedAt: ((i + 0.5) / rs.length) * 100 * DAY })),
+    trades: rs.map((r, i) => ({ r, pnl: r * 100, costs: costR * 100, entry: 100, exit: 100, volume: 25, openedAt: ((i + 0.5) / rs.length) * 100 * DAY })),
   };
 }
 const repeat = (pattern, n) => Array.from({ length: n }, (_, i) => pattern[i % pattern.length]);
@@ -40,7 +40,8 @@ describe('checkBacktestRun', () => {
   it('compares with buying and holding, both after costs', () => {
     const c = checkBacktestRun(run(repeat([1, -0.5], 40)));
     expect(c.strategyReturn).toBeCloseTo(0.1, 10);
-    expect(c.holdReturn).toBeCloseTo((80 * 0.999) / (100 * 1.001) - 1, 10);
+    // Each trade paid 10 $ on 5,000 $ turnover, so 0.2% per side, spread included.
+    expect(c.holdReturn).toBeCloseTo((80 * 0.998) / (100 * 1.002) - 1, 10);
   });
 
   it('survives a run without trades', () => {

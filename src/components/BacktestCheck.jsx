@@ -39,7 +39,7 @@ export default function BacktestCheck({ run }) {
           <div style={{ color: 'var(--txt2)' }}>{label}</div><div style={right}>{fmtR(s.avgR)}</div><div style={right}>{range(s.range)}</div>
         </div>
       ))}
-      <div style={note}>In der Spanne liegt der wahre Durchschnitt mit etwa 95 % Wahrscheinlichkeit.</div>
+      <div style={note}>So stark kann der Durchschnitt allein durch Zufall schwanken (ungefährer 95-%-Vertrauensbereich, Trades als unabhängig gerechnet).</div>
 
       <div style={{ ...sections, color: 'var(--txt2)' }}>
         <div>Zeitabschnitt</div><div style={right}>Trades</div><div style={right}>nach Kosten</div>
