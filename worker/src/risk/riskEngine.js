@@ -104,8 +104,8 @@ export async function getRiskSettings(env) {
     autoTradingEnabled: (await getAppSetting(env, 'auto_trading_enabled', 'true')) === 'true',
     maxOpenPositions: Number(await getAppSetting(env, 'max_open_positions', '5')),
     dailyLossLimitPct: Number(await getAppSetting(env, 'daily_loss_limit_pct', '2.5')),
-    tradingHoursStartUtc: Number(await getAppSetting(env, 'trading_hours_start_utc', '6')),
-    tradingHoursEndUtc: Number(await getAppSetting(env, 'trading_hours_end_utc', '22')),
+    tradingHoursStartUtc: Number(await getAppSetting(env, 'trading_hours_start_utc', '0')),
+    tradingHoursEndUtc: Number(await getAppSetting(env, 'trading_hours_end_utc', '24')),
   };
 }
 
@@ -114,8 +114,7 @@ function currentUtcHour() {
 }
 
 // [start, end) hour-of-day window, UTC. Handles a window that wraps past
-// midnight (start > end, e.g. 22-06) the same way, though today's default
-// (6-22) doesn't need it — kept general since it's one extra comparison.
+// midnight (start > end, e.g. 22-06) the same way. The default 0-24 never blocks.
 function isWithinTradingHours(hour, start, end) {
   if (start === end) return true; // 24h window (degenerate config, not an error)
   if (start < end) return hour >= start && hour < end;

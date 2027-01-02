@@ -4,6 +4,7 @@ import { useFetch } from '../api/useFetch';
 import { todayBerlinDateStr } from '../lib/berlinDay';
 import { fmtUsd, fmtPct, fmtR, fmtRatio, fmtInt, fmtBerlinDateTime, REASON, compareByField, segBtn } from '../lib/statsFormat';
 import StatusPanel from '../api/StatusPanel';
+import SessionOverview from '../components/SessionOverview';
 import StrategyDetailModal from '../components/StrategyDetailModal';
 
 // Every symbol this app's backtest/live/demo pipeline actually knows about
@@ -279,7 +280,7 @@ function StrategyCard({ row, symbolLabel, sourceLabel, onOpen, onOpenDetail }) {
 }
 
 export default function Auswertung() {
-  const [source, setSource] = useState('live');
+  const [source, setSource] = useState('demo');
   const [range, setRange] = useState('all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -438,7 +439,7 @@ export default function Auswertung() {
       )}
 
       {!statsQ.loading && !statsQ.error && rows.length > 0 && (
-        <div style={{ background: 'var(--panel)', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div style={{ background: 'var(--panel)', flex: '0 0 auto', display: 'flex', flexDirection: 'column' }}>
           {view === 'table' ? (
             <StatsTable
               rows={sortedRows} sort={sort} onSort={handleSort} rowRefs={rowRefs}
@@ -459,6 +460,10 @@ export default function Auswertung() {
             </div>
           )}
         </div>
+      )}
+
+      {!statsQ.loading && !statsQ.error && rows.some((r) => r.tradeCount > 0) && (
+        <SessionOverview rows={sortedRows} onOpenDetail={openStrategyDetail} />
       )}
 
       {openStrategyId && (
