@@ -205,6 +205,7 @@ async function fetchForexIndexCandles(symbol, startDate, endDate, env, interval 
     upstream.searchParams.set('start_date', startDate.toISOString().slice(0, 10));
     upstream.searchParams.set('end_date', endDate.toISOString().slice(0, 10));
   }
+  upstream.searchParams.set('timezone', 'UTC'); // default is the exchange's: Sydney for forex, New York for ETFs
   upstream.searchParams.set('apikey', env.TWELVE_DATA_API_KEY);
 
   const res = await fetch(upstream.toString());

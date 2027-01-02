@@ -86,7 +86,7 @@ export default {
     return withCors(response, request, env);
   },
 
-  // Scheduled via wrangler.toml [triggers].crons: first close crypto demo
+  // Scheduled via wrangler.toml [triggers].crons: first close demo
   // trades whose SL/TP was hit, then evaluate newly closed 15m bars for the
   // forward tests (moves trailing stops, opens new demo trades).
   async scheduled(event, env, ctx) {
