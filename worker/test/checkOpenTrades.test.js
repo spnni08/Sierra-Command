@@ -104,11 +104,86 @@ describe('checkOpenTrades', () => {
     expect(await getTrade(db)).toMatchObject({ status: 'open', checked_until: null });
   });
 
-  it('never touches OANDA-simulated trades or symbols without market data', async () => {
+  it('never touches trades of a real OANDA account or symbols without market data', async () => {
     vi.stubGlobal('fetch', krakenFeed(1));
-    await insertTrade(db, { id: 'oanda', source: 'oanda_demo_simulated' });
-    await insertTrade(db, { id: 'eur', symbol: 'EURUSD' });
+    await insertTrade(db, { id: 'oanda', source: 'oanda_demo' });
+    await insertTrade(db, { id: 'other', symbol: 'XAUUSD' });
     const result = await checkOpenTrades({ DB: db }, NOW);
     expect(result).toEqual({ checked: 1, closed: [], errors: [] });
+  });
+});
+
+describe('checkOpenTrades — forex and indices', () => {
+  const env = () => ({ DB: db, TWELVE_DATA_API_KEY: 'k' });
+  // The long from 2026-09-10 that stayed open far below its stop.
+  const EUR = {
+    symbol: 'EURUSD', entry: 1.16285, sl: 1.15, tp: 1.17, volume: 1000,
+    source: 'oanda_demo_simulated', opened_at: '2026-09-10 16:25:11',
+  };
+  let db;
+  let requests;
+  const stubTwelve = (values) => {
+    requests = [];
+    vi.stubGlobal('fetch', async (input) => {
+      requests.push(new URL(input));
+      return Response.json(typeof values === 'function' ? values() : { values: [...values].reverse() });
+    });
+  };
+  const row = (datetime, open, high = open, low = open, close = open) =>
+    ({ datetime, open: `${open}`, high: `${high}`, low: `${low}`, close: `${close}` });
+  beforeEach(() => { db = createLocalD1(); });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('closes a months-old EURUSD trade at the stop, dated to the real hit', async () => {
+    stubTwelve([
+      row('2026-09-10 16:00:00', 1.1628, 1.18, 1.16), // entry bar, not checked
+      row('2026-09-16 15:00:00', 1.1535),
+      row('2026-09-16 16:00:00', 1.1535, 1.1543, 1.146, 1.1469),
+      row('2026-11-20 08:00:00', 1.098, 1.1859, 1.095), // later TP touch is irrelevant
+    ]);
+    await insertTrade(db, EUR);
+    const { closed, errors } = await checkOpenTrades(env(), NOW);
+    expect(errors).toEqual([]);
+    expect(closed).toMatchObject([{ reason: 'sl', fillPrice: 1.15, closedAt: '2026-09-16 17:00:00' }]);
+    expect(closed[0].pnl).toBeCloseTo(-12.85, 6);
+    expect(requests[0].searchParams.get('interval')).toBe('1h');
+    expect((await db.prepare('SELECT source FROM activity_log').first()).source).toBe('oanda');
+  });
+
+  it('counts the spread: a long hits its stop at the bid, its target only half a spread higher', async () => {
+    stubTwelve([row('2027-01-01 10:00:00', 1.1601, 1.17, 1.16)]);
+    await insertTrade(db, { ...EUR, opened_at: '2027-01-01 09:00:00' });
+    expect((await checkOpenTrades(env(), NOW)).closed).toEqual([]);
+    stubTwelve([row('2027-01-01 10:15:00', 1.1601, 1.161, 1.15003)]);
+    expect((await checkOpenTrades(env(), NOW)).closed).toMatchObject([{ reason: 'sl' }]);
+  });
+
+  it('asks Twelve Data only every 15 minutes unless forced', async () => {
+    stubTwelve([row('2027-01-01 10:00:00', 1.16)]);
+    await insertTrade(db, EUR);
+    await checkOpenTrades(env(), NOW + 4 * MIN);
+    expect(requests).toHaveLength(0);
+    await checkOpenTrades(env(), NOW + 4 * MIN, { forceForex: true });
+    expect(requests).toHaveLength(1);
+  });
+
+  it('a used-up quota leaves the trade open and unchecked, crypto is still checked', async () => {
+    const kraken = krakenFeed(85);
+    vi.stubGlobal('fetch', async (input) =>
+      new URL(input).hostname === 'api.twelvedata.com' ? Response.json({ status: 'error', code: 429 }) : kraken(input));
+    await insertTrade(db, { ...EUR, id: 'eur' });
+    await insertTrade(db, { id: 'btc' });
+    const { closed, errors } = await checkOpenTrades(env(), NOW);
+    expect(closed).toMatchObject([{ id: 'btc' }]);
+    expect(errors).toEqual(['twelvedata_api_error:EURUSD:429']);
+    expect(await getTrade(db, 'eur')).toMatchObject({ status: 'open', checked_until: null });
+  });
+
+  it('checks index trades only when they were opened at the ETF scale', async () => {
+    stubTwelve([row('2027-01-01 15:00:00', 700, 701, 690)]);
+    await insertTrade(db, { id: 'sim', symbol: 'SPX500', entry: 723, sl: 710, tp: 750, source: 'oanda_demo_simulated', opened_at: '2027-01-01 14:00:00' });
+    await insertTrade(db, { id: 'hook', symbol: 'SPX500', entry: 7250, sl: 7200, tp: 7300, opened_at: '2027-01-01 14:00:00' });
+    const { closed } = await checkOpenTrades(env(), NOW);
+    expect(closed.map((c) => c.id)).toEqual(['sim']);
   });
 });
