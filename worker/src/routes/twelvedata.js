@@ -123,6 +123,7 @@ async function getCandles(url, env) {
   upstream.searchParams.set('symbol', tdSymbol);
   upstream.searchParams.set('interval', interval);
   upstream.searchParams.set('outputsize', outputsize);
+  upstream.searchParams.set('timezone', 'UTC'); // default is the exchange's: Sydney for forex, New York for ETFs
   upstream.searchParams.set('apikey', env.TWELVE_DATA_API_KEY);
 
   const res = await fetch(upstream.toString());
@@ -144,8 +145,7 @@ async function getCandles(url, env) {
     .map((v) => ({
       // Twelve Data's datetime is "YYYY-MM-DD" for daily+ intervals and
       // "YYYY-MM-DD HH:mm:ss" for intraday ones — normalize both to ISO 8601
-      // UTC before parsing (it doesn't send a timezone offset; Twelve Data
-      // quotes are UTC by default).
+      // UTC before parsing (it doesn't send an offset; UTC is requested above).
       timestamp: Date.parse(v.datetime.replace(' ', 'T') + (v.datetime.includes(':') ? 'Z' : 'T00:00:00Z')),
       open: parseFloat(v.open),
       high: parseFloat(v.high),

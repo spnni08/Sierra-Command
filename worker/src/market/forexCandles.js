@@ -32,7 +32,7 @@ export async function fetchForexCandlesSince(symbol, sinceMs, env, now = Date.no
   url.searchParams.set('symbol', TWELVE_DATA_SYMBOLS[symbol]);
   url.searchParams.set('interval', interval);
   url.searchParams.set('outputsize', String(Math.min(MAX_BARS, Math.ceil((now - sinceMs) / barMs) + 2)));
-  url.searchParams.set('timezone', 'UTC'); // ETFs default to New York time
+  url.searchParams.set('timezone', 'UTC'); // default is the exchange's: Sydney for forex, New York for ETFs
   url.searchParams.set('apikey', env.TWELVE_DATA_API_KEY);
 
   const res = await fetch(url.toString());

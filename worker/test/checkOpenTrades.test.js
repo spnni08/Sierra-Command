@@ -147,6 +147,7 @@ describe('checkOpenTrades — forex and indices', () => {
     expect(closed).toMatchObject([{ reason: 'sl', fillPrice: 1.15, closedAt: '2026-09-16 17:00:00' }]);
     expect(closed[0].pnl).toBeCloseTo(-12.85, 6);
     expect(requests[0].searchParams.get('interval')).toBe('1h');
+    expect(requests[0].searchParams.get('timezone')).toBe('UTC');
     expect((await db.prepare('SELECT source FROM activity_log').first()).source).toBe('oanda');
   });
 
