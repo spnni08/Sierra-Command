@@ -187,7 +187,7 @@ CREATE INDEX IF NOT EXISTS idx_backtest_trades_closed_at ON backtest_trades(clos
 -- once per webhook call before a trade opens — see that module's header
 -- comment for the full rule order. A single key-value table rather than
 -- dedicated columns/tables per rule: every value here is a simple scalar
--- (a switch, a count, a currency amount, an hour), there's exactly one row
+-- (a switch, a count, a percentage, an hour), there's exactly one row
 -- of "current config" (no per-user/per-environment variants), and this
 -- keeps adding a future rule's config a plain INSERT rather than a schema
 -- migration. Per-strategy overrides (active/inactive, session_filter) stay
@@ -203,11 +203,12 @@ INSERT OR IGNORE INTO app_settings (key, value) VALUES
   ('auto_trading_enabled', 'true'),
   -- Counts a base+"(SL)" pair as ONE position (see trades.position_group_id).
   ('max_open_positions', '5'),
-  -- Realized PnL floor for the current Europe/Berlin calendar day (sum of
-  -- trades.pnl for trades closed today) — reaching or crossing it (<=)
-  -- blocks new trades until the next Berlin day. Positive number, compared
-  -- against the negative sum.
-  ('daily_loss_limit_usd', '500'),
+  -- Realized loss limit in percent for the current Europe/Berlin calendar
+  -- day: sum of (R multiple * risk_per_trade_pct) per position closed today,
+  -- see riskEngine.js's getRealizedPctToday. Reaching it (<=) blocks new
+  -- trades until the next Berlin day. Positive number. Replaces the former
+  -- daily_loss_limit_usd, whose row may still exist remotely but is unused.
+  ('daily_loss_limit_pct', '2.5'),
   -- Trading-hours window, UTC hour-of-day, [start, end) — matches the
   -- 06-22 UTC window named in earlier investigation of this app's trading
   -- gaps. end=22 means the window closes at 22:00 UTC, not through it.

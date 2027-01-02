@@ -456,9 +456,9 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
   });
 
   it('daily loss limit: realized PnL at/below -limit blocks new trades', async () => {
-    const env = makeEnv({ app_settings: [{ key: 'daily_loss_limit_usd', value: '100' }] });
+    const env = makeEnv({ app_settings: [{ key: 'daily_loss_limit_pct', value: '1' }] });
     const nowSql = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    env.tables.trades.push({ id: 'trd-prior', status: 'closed', pnl: -150, closed_at: nowSql, symbol: 'BTCUSDT' });
+    env.tables.trades.push({ id: 'trd-prior', status: 'closed', direction: 'long', entry: 100, sl: 90, volume: 1, pnl: -15, closed_at: nowSql, symbol: 'BTCUSDT' });
 
     const res = await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
     const body = await res.json();

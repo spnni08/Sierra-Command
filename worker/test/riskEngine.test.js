@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { checkRiskRules, checkSessionFilter, countOpenPositions, getRealizedPnlToday, describeRiskRejection } from '../src/risk/riskEngine.js';
+import { checkRiskRules, checkSessionFilter, countOpenPositions, getRealizedPctToday, tradeResultPct, describeRiskRejection } from '../src/risk/riskEngine.js';
+import { handleApiRoute } from '../src/routes/api.js';
 import { createFakeD1 } from './fakeD1.js';
 import { sessionOf } from '../src/lib/sessions.js';
 
@@ -83,40 +84,71 @@ describe('riskEngine.countOpenPositions — base + "(SL)" pair counts as ONE pos
   });
 });
 
-describe('riskEngine.getRealizedPnlToday / daily loss limit', () => {
-  it('sums only trades closed today (Europe/Berlin) — a closed_at timestamp today', async () => {
+describe('riskEngine.getRealizedPctToday / daily loss limit in percent', () => {
+  // Long, entry 100, stop 90: pnl -10 per unit = -1R.
+  const closed = (over = {}) => ({
+    id: 't1', status: 'closed', direction: 'long', entry: 100, sl: 90, volume: 1, pnl: -10, closed_at: nowSql(), ...over,
+  });
+
+  it('a full stop costs the default 1 %, independent of volume', async () => {
+    for (const volume of [0.01, 1, 50]) {
+      const env = createFakeD1();
+      env.tables.trades.push(closed({ volume, pnl: -10 * volume }));
+      expect(await getRealizedPctToday(env)).toBeCloseTo(-1, 9);
+    }
+  });
+
+  it("uses the strategy's own risk_per_trade_pct", async () => {
     const env = createFakeD1();
-    env.tables.trades.push({ id: 't1', status: 'closed', pnl: -50, closed_at: nowSql() });
-    env.tables.trades.push({ id: 't2', status: 'closed', pnl: 20, closed_at: nowSql() });
-    expect(await getRealizedPnlToday(env)).toBeCloseTo(-30, 5);
+    env.tables.signals.push({ id: 'sig1', strategy_id: 'crypto_ict_smc' });
+    env.tables.strategy_settings.find((s) => s.strategy_id === 'crypto_ict_smc').risk_per_trade_pct = 0.5;
+    env.tables.trades.push(closed({ signal_id: 'sig1' }));
+    expect(await getRealizedPctToday(env)).toBeCloseTo(-0.5, 9);
   });
 
-  it('open trades never contribute to realized PnL', async () => {
+  it('shorts and wins: short +2R and long -1R sum to +1 %', async () => {
     const env = createFakeD1();
-    env.tables.trades.push({ id: 't1', status: 'open', pnl: null, closed_at: null });
-    expect(await getRealizedPnlToday(env)).toBe(0);
+    env.tables.trades.push(closed(), closed({ id: 't2', direction: 'short', sl: 110, pnl: 20 }));
+    expect(await getRealizedPctToday(env)).toBeCloseTo(1, 9);
   });
 
-  it('daily_loss_limit_usd blocks once realized PnL today is at or below -limit', async () => {
-    const env = createFakeD1({ app_settings: [{ key: 'daily_loss_limit_usd', value: '100' }] });
-    env.tables.trades.push({ id: 't1', status: 'closed', pnl: -100, closed_at: nowSql() });
-    const result = await checkRiskRules(env, { strategyActive: true });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBe('daily_loss_limit');
+  it('a base + "(SL)" pair counts as ONE position (legs averaged)', async () => {
+    const env = createFakeD1();
+    env.tables.trades.push(closed({ position_group_id: 'p' }), closed({ id: 't2', position_group_id: 'p' }));
+    expect(await getRealizedPctToday(env)).toBeCloseTo(-1, 9);
   });
 
-  it('daily_loss_limit_usd does not block while realized PnL today is still above -limit', async () => {
-    const env = createFakeD1({ app_settings: [{ key: 'daily_loss_limit_usd', value: '100' }] });
-    env.tables.trades.push({ id: 't1', status: 'closed', pnl: -99, closed_at: nowSql() });
-    const result = await checkRiskRules(env, { strategyActive: true });
-    expect(result.ok).toBe(true);
+  it('without a stop a loss counts as one full stop, a win as 0', () => {
+    expect(tradeResultPct({ direction: 'long', entry: 100, sl: null, volume: 1, pnl: -3 })).toBe(-1);
+    expect(tradeResultPct({ direction: 'long', entry: 100, sl: null, volume: 1, pnl: 30 })).toBe(0);
   });
 
-  it('a positive realized PnL today never blocks, regardless of the limit', async () => {
-    const env = createFakeD1({ app_settings: [{ key: 'daily_loss_limit_usd', value: '1' }] });
-    env.tables.trades.push({ id: 't1', status: 'closed', pnl: 500, closed_at: nowSql() });
-    const result = await checkRiskRules(env, { strategyActive: true });
-    expect(result.ok).toBe(true);
+  it('ignores open trades and trades closed on another day', async () => {
+    const env = createFakeD1();
+    env.tables.trades.push(closed({ status: 'open', closed_at: null }), closed({ id: 't2', closed_at: '2020-01-01 12:00:00' }));
+    expect(await getRealizedPctToday(env)).toBe(0);
+  });
+
+  it('blocks at exactly -limit, not just above it, and never on a profit', async () => {
+    const run = (pnl) => {
+      const env = createFakeD1({ app_settings: [{ key: 'daily_loss_limit_pct', value: '2' }] });
+      env.tables.trades.push(closed({ pnl }));
+      return checkRiskRules(env, { strategyActive: true });
+    };
+    expect((await run(-20)).reason).toBe('daily_loss_limit');
+    expect((await run(-19.9)).ok).toBe(true);
+    expect((await run(500)).ok).toBe(true);
+  });
+});
+
+describe('GET /api/risk-settings', () => {
+  it('returns the limits the engine enforces', async () => {
+    const env = createFakeD1({ app_settings: [{ key: 'daily_loss_limit_pct', value: '3' }] });
+    const url = new URL('https://x/api/risk-settings');
+    const res = await handleApiRoute(new Request(url), url, env);
+    expect((await res.json()).data).toEqual({
+      maxOpenPositions: 5, dailyLossLimitPct: 3, tradingHoursStartUtc: 0, tradingHoursEndUtc: 24,
+    });
   });
 });
 
@@ -176,7 +208,7 @@ describe('riskEngine.describeRiskRejection', () => {
       { reason: 'auto_trading_disabled' },
       { reason: 'strategy_inactive' },
       { reason: 'max_open_positions', detail: { openPositions: 5, maxOpenPositions: 5 } },
-      { reason: 'daily_loss_limit', detail: { realizedPnlToday: -600, dailyLossLimit: 500 } },
+      { reason: 'daily_loss_limit', detail: { realizedPctToday: -3, dailyLossLimitPct: 2.5 } },
       { reason: 'trading_hours', detail: { hour: 3, startHour: 6, endHour: 22 } },
       { reason: 'session_filter', detail: { currentSession: 'asia', allowed: ['london', 'new_york'] } },
     ];

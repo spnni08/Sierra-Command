@@ -94,6 +94,11 @@ async function getJson(path) {
   return body.data;
 }
 
+// Globale Limits, wie sie der Risk-Engine im Worker wirklich anwendet.
+export function fetchRiskSettings() {
+  return getJson('/api/risk-settings');
+}
+
 export function fetchStrategies() {
   return getJson('/api/strategies');
 }

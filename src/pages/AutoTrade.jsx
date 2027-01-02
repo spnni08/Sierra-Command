@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SESSIONS, NEWSLV } from '../data/mockData';
-import { fetchStrategies, putStrategySettings, patchStrategyActive } from '../api/client';
+import { fetchStrategies, fetchRiskSettings, putStrategySettings, patchStrategyActive } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import StatusPanel from '../api/StatusPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -40,6 +40,17 @@ function newsIdxFromThreshold(t) {
 
 function newsThresholdFromIdx(idx) {
   return [0.3, 0.5, 0.6][idx] ?? 0.5;
+}
+
+// Werte kommen vom Worker (/api/risk-settings); ohne Antwort „—“ statt
+// fester Zahlen, die nicht zum Code passen.
+function limitRows(risk) {
+  const hour = (h) => `${String(h).padStart(2, '0')}:00`;
+  return [
+    ['Max. gleichzeitige Positionen', risk ? risk.maxOpenPositions : '—'],
+    ['Tages-Verlustlimit', risk ? `−${risk.dailyLossLimitPct.toLocaleString('de-DE')} %` : '—'],
+    ['Handelszeiten (global)', risk ? `${hour(risk.tradingHoursStartUtc)} – ${hour(risk.tradingHoursEndUtc)} UTC` : '—'],
+  ];
 }
 
 function toCardStrategy(row) {
@@ -118,6 +129,7 @@ export default function AutoTrade() {
 
   const loadStrategies = useCallback(() => fetchStrategies(), []);
   const { data, loading, error, reload } = useFetch(loadStrategies, [loadStrategies]);
+  const { data: risk } = useFetch(fetchRiskSettings, []);
 
   useEffect(() => {
     if (Array.isArray(data)) setStrategies(data.map(toCardStrategy));
@@ -165,10 +177,9 @@ export default function AutoTrade() {
       </div>
 
       <div style={{ background: 'var(--panel)', padding: '11px 16px', display: 'flex', flexWrap: 'wrap', gap: 22 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Max. gleichzeitige Positionen</div><div style={{ fontWeight: 600 }}>5</div></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Tages-Verlustlimit</div><div style={{ fontWeight: 600 }}>−2,5%</div></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Max. Slippage</div><div style={{ fontWeight: 600 }}>3 Pips</div></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>Handelszeiten (global)</div><div style={{ fontWeight: 600 }}>06:00 – 22:00 UTC</div></div>
+        {limitRows(risk).map(([label, value]) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>{label}</div><div style={{ fontWeight: 600 }}>{value}</div></div>
+        ))}
       </div>
 
       <div style={{ padding: '6px 16px', background: 'var(--panel)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Pro Strategie ({strategies.length})</div>
