@@ -16,7 +16,7 @@ export default function BacktestTrades({ trades, selected, onSelect }) {
   const rows = trades.map((t, i) => ({ t, i })).reverse().slice(0, limit);
   const right = { textAlign: 'right' };
   return (
-    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
+    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflowX: 'auto' }}>
       <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: COLUMNS, gap: 8, padding: '4px 9px', color: 'var(--txt2)', borderBottom: '1px solid var(--line)', minWidth: 880 }}>
         <div>RICHTUNG</div><div>EINSTIEG AM</div><div>AUSSTIEG AM</div>
         <div style={right}>EINSTIEG</div><div style={right}>STOP</div><div style={right}>ZIEL</div><div style={right}>AUSSTIEG</div>

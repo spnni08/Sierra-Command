@@ -41,7 +41,7 @@ function SyntheticCandleBadge({ style }) {
     <span
       title={SYNTHETIC_CANDLE_TOOLTIP}
       style={{
-        fontSize: 9, color: 'var(--txt3)',
+        fontSize: 11, color: 'var(--txt3)',
         cursor: 'help', whiteSpace: 'nowrap', ...style,
       }}
     >
@@ -106,7 +106,7 @@ function SortHeader({ label, sortKey, sort, onSort, align, tooltip }) {
       }}
     >
       {label}
-      {active && <span style={{ fontSize: 8 }}>{sort.dir === 'asc' ? '▲' : '▼'}</span>}
+      {active && <span style={{ fontSize: 11 }}>{sort.dir === 'asc' ? '▲' : '▼'}</span>}
     </button>
   );
 }
@@ -135,7 +135,7 @@ function StrategyNameButton({ name, active, onClick, style }) {
 
 function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpenDetail }) {
   return (
-    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflow: 'auto' }}>
+    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflow: 'auto' }}>
       <div style={{ display: 'grid', gridTemplateColumns: GRID_COLUMNS, minWidth: GRID_MIN_WIDTH, padding: '4px 12px 4px 0', gap: 8, borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, zIndex: 2, background: 'var(--panel)' }}>
         <div style={STICKY_NAME}><SortHeader label="STRATEGIE" sortKey="name" sort={sort} onSort={onSort} /></div>
         <SortHeader label="TRADES" sortKey="tradeCount" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.trades} />
@@ -167,13 +167,13 @@ function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpen
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: 'var(--txt)' }}>{fmtInt(row.tradeCount)}</div>
-              <div style={{ fontSize: 9, color: 'var(--txt3)' }}>{row.wins} gew. · {row.losses} verl.{row.breakeven > 0 && ` · ${row.breakeven} null`}</div>
-              {row.lowData && row.tradeCount > 0 && <div style={{ fontSize: 9, color: 'var(--txt3)' }}>wenig Daten</div>}
+              <div style={{ fontSize: 11, color: 'var(--txt3)' }}>{row.wins} gew. · {row.losses} verl.{row.breakeven > 0 && ` · ${row.breakeven} null`}</div>
+              {row.lowData && row.tradeCount > 0 && <div style={{ fontSize: 11, color: 'var(--txt3)' }}>wenig Daten</div>}
             </div>
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: 'var(--txt)' }}>{fmtUsd(row.pnlTotalUsd)}</div>
-              <div style={{ fontSize: 9, color: 'var(--txt3)' }} title={row.pnlTotalR === null ? REASON.rr : undefined}>{fmtR(row.pnlTotalR)}</div>
+              <div style={{ fontSize: 11, color: 'var(--txt3)' }} title={row.pnlTotalR === null ? REASON.rr : undefined}>{fmtR(row.pnlTotalR)}</div>
             </div>
 
             <div style={{ textAlign: 'right', color: 'var(--txt)' }} title={row.winRate === null ? REASON.winRate : undefined}>
@@ -182,14 +182,14 @@ function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpen
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: 'var(--txt)' }}>{fmtUsd(row.expectancyUsd)}</div>
-              <div style={{ fontSize: 9, color: 'var(--txt3)' }} title={row.expectancyR === null ? REASON.expectancyR : undefined}>{fmtR(row.expectancyR)}</div>
+              <div style={{ fontSize: 11, color: 'var(--txt3)' }} title={row.expectancyR === null ? REASON.expectancyR : undefined}>{fmtR(row.expectancyR)}</div>
             </div>
 
             <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtUsd(row.avgPnlUsd)}</div>
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: 'var(--txt)' }} title={row.avgRealizedRR === null ? REASON.rr : undefined}>{fmtR(row.avgRealizedRR)}</div>
-              <div style={{ fontSize: 9, color: 'var(--txt3)' }} title={row.avgPlannedRR === null ? REASON.rr : undefined}>geplant {fmtRatio(row.avgPlannedRR)}</div>
+              <div style={{ fontSize: 11, color: 'var(--txt3)' }} title={row.avgPlannedRR === null ? REASON.rr : undefined}>geplant {fmtRatio(row.avgPlannedRR)}</div>
             </div>
 
             <div style={{ textAlign: 'right', color: 'var(--txt2)' }} title={row.lastTradeAt === null ? REASON.lastTrade : undefined}>
@@ -205,7 +205,7 @@ function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpen
 }
 
 function InfoDot({ text }) {
-  return <span title={text} style={{ color: 'var(--txt3)', cursor: 'help', fontSize: 10 }}>ⓘ</span>;
+  return <span title={text} style={{ color: 'var(--txt3)', cursor: 'help', fontSize: 12 }}>ⓘ</span>;
 }
 
 // `simple`: the figures only, without links into the detailed tables.
@@ -227,31 +227,31 @@ function StrategyCard({ row, symbolLabel, sourceLabel, simple, onOpen, onOpenDet
             name={row.name}
             active={row.active}
             onClick={(e) => { e.stopPropagation(); onOpenDetail(row.strategyId); }}
-            style={{ fontSize: 12, fontWeight: 700, display: 'block' }}
+            style={{ fontSize: 13, fontWeight: 700, display: 'block' }}
           />}
-          <div style={{ fontSize: 9, color: 'var(--txt3)', marginTop: 2, fontFamily: "'IBM Plex Mono',monospace" }}>{symbolLabel}</div>
+          <div style={{ fontSize: 11, color: 'var(--txt3)', marginTop: 2, fontFamily: "'IBM Plex Mono',monospace" }}>{symbolLabel}</div>
         </div>
-        <div style={{ fontSize: 9, letterSpacing: '0.05em', color: 'var(--txt2)', textTransform: 'uppercase', flexShrink: 0 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.05em', color: 'var(--txt2)', textTransform: 'uppercase', flexShrink: 0 }}>
           {sourceLabel}
         </div>
       </div>
 
       {row.hasSyntheticDailyCandles && <SyntheticCandleBadge style={{ alignSelf: 'flex-start' }} />}
-      {row.lowData && row.tradeCount > 0 && <div style={{ fontSize: 9, color: 'var(--txt3)' }}>Noch wenig Daten</div>}
+      {row.lowData && row.tradeCount > 0 && <div style={{ fontSize: 11, color: 'var(--txt3)' }}>Noch wenig Daten</div>}
 
       <div>
         <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--txt)' }}>{fmtUsd(row.pnlTotalUsd, 0)}</div>
-        <div style={{ fontSize: 10, color: 'var(--txt3)' }}>Gewinn gesamt</div>
+        <div style={{ fontSize: 12, color: 'var(--txt3)' }}>Ergebnis gesamt</div>
       </div>
       <div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--txt)' }} title={row.winRate === null ? REASON.winRate : undefined}>
-          {fmtPct(row.winRate)} <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--txt3)' }}>({hitText})</span>
+          {fmtPct(row.winRate)} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--txt3)' }}>({hitText})</span>
         </div>
-        <div style={{ fontSize: 10, color: 'var(--txt3)' }}>Trefferquote</div>
+        <div style={{ fontSize: 12, color: 'var(--txt3)' }}>Trefferquote</div>
       </div>
       <div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--txt)' }}>{fmtUsd(row.avgPnlUsd)}</div>
-        <div style={{ fontSize: 10, color: 'var(--txt3)' }}>Im Schnitt pro Trade</div>
+        <div style={{ fontSize: 12, color: 'var(--txt3)' }}>Im Schnitt pro Trade</div>
       </div>
 
       {path && (
@@ -260,7 +260,7 @@ function StrategyCard({ row, symbolLabel, sourceLabel, simple, onOpen, onOpenDet
         </svg>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10, color: 'var(--txt2)', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--txt2)', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
         {!simple && <>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -393,13 +393,13 @@ export default function Auswertung() {
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', padding: '11px 16px', gap: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>Auswertung</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>Auswertung</div>
         <div style={{ flex: 1 }} />
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
+        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
           {statsQ.data ? `${rows.length} Strategien` : 'Lade Daten…'}
         </div>
         {!simple && (
-        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <button onClick={() => setView('table')} style={segBtn(view === 'table', true)}>TABELLE</button>
           <button onClick={() => setView('cards')} style={segBtn(view === 'cards')}>KACHELN</button>
         </div>
@@ -407,39 +407,39 @@ export default function Auswertung() {
       </div>
 
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 14, padding: '8px 14px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Quelle</div>
-        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Quelle</div>
+        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           {SOURCE_OPTIONS.map((o, i) => (
             <button key={o.key} onClick={() => setSource(o.key)} style={segBtn(source === o.key, i === 0)}>{o.label.toUpperCase()}</button>
           ))}
         </div>
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Zeitraum</div>
-        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Zeitraum</div>
+        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           {RANGE_OPTIONS.map((o, i) => (
             <button key={o.key} onClick={() => setRange(o.key)} style={segBtn(range === o.key, i === 0)}>{o.label.toUpperCase()}</button>
           ))}
         </div>
         {range === 'custom' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
             <input
               type="date" value={customFrom} max={customTo || todayBerlinDateStr()}
               onChange={(e) => setCustomFrom(e.target.value)}
-              style={{ fontFamily: 'inherit', fontSize: 10, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${customFrom ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
+              style={{ fontFamily: 'inherit', fontSize: 12, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${customFrom ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
             />
             <span style={{ color: 'var(--txt3)' }}>–</span>
             <input
               type="date" value={customTo} min={customFrom || undefined} max={todayBerlinDateStr()}
               onChange={(e) => setCustomTo(e.target.value)}
-              style={{ fontFamily: 'inherit', fontSize: 10, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${customTo ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
+              style={{ fontFamily: 'inherit', fontSize: 12, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${customTo ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
             />
           </div>
         )}
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Markt</div>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Markt</div>
         <select
           value={symbol} onChange={(e) => setSymbol(e.target.value)}
-          style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '4px 6px', background: 'var(--panel3)', border: `1px solid ${symbol ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
+          style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '4px 6px', background: 'var(--panel3)', border: `1px solid ${symbol ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
         >
           <option value="">ALLE</option>
           {SYMBOLS.map((s) => <option key={s} value={s}>{marketLabel(s)}</option>)}
@@ -451,7 +451,7 @@ export default function Auswertung() {
       {summary && <StatsTotal summary={summary} isBacktest={source === 'backtest'} simple={simple} />}
 
       {!statsQ.loading && !statsQ.error && rows.length === 0 && (
-        <div style={{ background: 'var(--panel)', padding: '14px 16px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>
+        <div style={{ background: 'var(--panel)', padding: '14px 16px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>
           {REASON.noTrades}
         </div>
       )}

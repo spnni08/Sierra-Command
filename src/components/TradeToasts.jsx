@@ -38,21 +38,21 @@ function Toast({ toast, onDone }) {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <div style={{ fontSize: 10, letterSpacing: '0.08em', color: 'var(--txt3)', textTransform: 'uppercase' }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--txt3)', textTransform: 'uppercase' }}>
           {toast.kind === 'open' ? 'Trade eröffnet' : 'Trade geschlossen'}
         </div>
         <div style={{ flex: 1 }} />
         <button
           onClick={() => onDone()}
-          style={{ background: 'transparent', border: 0, color: 'var(--txt3)', cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 0 }}
+          style={{ background: 'transparent', border: 0, color: 'var(--txt3)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}
           aria-label="Schließen"
         >×</button>
       </div>
-      <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: 'var(--txt)' }}>
+      <div style={{ marginTop: 4, fontSize: 14, fontWeight: 600, color: 'var(--txt)' }}>
         {marketLabel(toast.symbol)} <span style={{ color: 'var(--txt2)', fontWeight: 500 }}>· {directionLabel}</span>
       </div>
       {pnl && (
-        <div style={{ marginTop: 3, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, fontWeight: 600, color: pnl.color }}>
+        <div style={{ marginTop: 3, fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, fontWeight: 600, color: pnl.color }}>
           {pnl.text}
         </div>
       )}

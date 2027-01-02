@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { AccountProvider } from './context/AccountProvider';
 import TradeNotificationsProvider from './context/TradeNotificationsProvider';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -48,7 +49,7 @@ function Shell() {
       style={{
         height: '100vh', minHeight: 600, display: 'grid', gridTemplateRows: '38px 30px 1fr 24px',
         background: 'var(--bg)', color: 'var(--txt)', fontFamily: "'IBM Plex Sans',system-ui,sans-serif",
-        fontSize: 12, overflow: 'hidden',
+        fontSize: 13, overflow: 'hidden',
       }}
     >
       <Header page={page} setPage={setPage} />
@@ -77,7 +78,9 @@ export default function App() {
   return (
     <LoginGate>
       <AppProvider>
-        <Shell />
+        <AccountProvider>
+          <Shell />
+        </AccountProvider>
       </AppProvider>
     </LoginGate>
   );

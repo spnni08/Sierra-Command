@@ -74,7 +74,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
     while (axis.ticks.length < 3) axis = niceTicks(lo, hi, ++count);
     const { ticks, dec } = axis;
     const labels = ticks.map((t) => fmtTotal(t, dec));
-    const left = Math.max(...labels.map((l) => l.length)) * 6.1 + 14;
+    const left = Math.max(...labels.map((l) => l.length)) * 7.3 + 14;
     const plotW = Math.max(1, w - left - M.right);
 
     const x0 = byTime ? points[0].x : 0;
@@ -82,7 +82,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
     const X = (v) => left + (x1 > x0 ? (v - x0) / (x1 - x0) : 0.5) * plotW;
     const Y = (v) => M.top + (1 - (v - lo) / (hi - lo)) * plotH;
 
-    const n = Math.max(1, Math.min(6, Math.floor(plotW / 80)));
+    const n = Math.max(1, Math.min(6, Math.floor(plotW / 90)));
     const xTicks = [];
     if (byTime) {
       const fmt = x1 - x0 > 2 * DAY ? dayFmt : timeFmt;
@@ -106,7 +106,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
       points.forEach((p, i) => { if (Math.abs(X(p.x) - px) < Math.abs(X(points[best].x) - px)) best = i; });
       setHover(best);
     };
-    const tipLeft = active ? Math.min(Math.max(X(active.x) + 10, 4), w - 150) : 0;
+    const tipLeft = active ? Math.min(Math.max(X(active.x) + 10, 4), w - 180) : 0;
 
     chart = (
       <>
@@ -114,7 +114,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
           width={w} height={h} role="img"
           aria-label={`Verlauf über ${points.length} Trades, Endstand ${fmtTotal(last.total)}`}
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}
-          style={{ display: 'block', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, touchAction: 'pan-y' }}
+          style={{ display: 'block', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, touchAction: 'pan-y' }}
         >
           <rect width={w} height={h} fill="transparent" />
           {ticks.map((t, i) => (
@@ -139,7 +139,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
           )}
         </svg>
         {active && (
-          <div style={{ position: 'absolute', left: tipLeft, top: 6, width: 146, pointerEvents: 'none', background: 'var(--panel2)', border: '1px solid var(--line2)', padding: '5px 8px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, lineHeight: 1.6, color: 'var(--txt2)' }}>
+          <div style={{ position: 'absolute', left: tipLeft, top: 6, width: 176, pointerEvents: 'none', background: 'var(--panel2)', border: '1px solid var(--line2)', padding: '5px 8px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, lineHeight: 1.6, color: 'var(--txt2)' }}>
             <div>{byTime ? fullFmt.format(active.x) : `Trade ${active.x}`}</div>
             <div>Trade <span style={{ color: 'var(--txt)' }}>{Number.isFinite(active.pnl) ? sign(active.pnl) + num(active.pnl, 2) + suffix : '–'}</span></div>
             <div>Stand <span style={{ color: 'var(--txt)', fontWeight: 600 }}>{fmtTotal(active.total)}</span></div>

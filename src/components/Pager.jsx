@@ -1,5 +1,5 @@
 const btn = (disabled) => ({
-  padding: '5px 12px', fontFamily: 'inherit', fontSize: 11, border: '1px solid var(--line2)', background: 'var(--panel3)',
+  padding: '5px 12px', fontFamily: 'inherit', fontSize: 12, border: '1px solid var(--line2)', background: 'var(--panel3)',
   color: 'var(--txt)', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1,
 });
 

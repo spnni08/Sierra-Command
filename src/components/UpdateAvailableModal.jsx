@@ -45,17 +45,17 @@ export default function UpdateAvailableModal() {
           padding: '24px 28px', maxWidth: 360, width: '90%', fontFamily: "'IBM Plex Sans',system-ui,sans-serif",
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--txt)', marginBottom: 8, textTransform: 'uppercase' }}>
+        <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--txt)', marginBottom: 8, textTransform: 'uppercase' }}>
           Neue Version verfügbar
         </div>
-        <div style={{ fontSize: 12, color: 'var(--txt2)', marginBottom: 18, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13, color: 'var(--txt2)', marginBottom: 18, lineHeight: 1.5 }}>
           Sierra Command wurde aktualisiert. Bitte lade die Seite neu, um mit der aktuellen Version weiterzuarbeiten.
         </div>
         <button
           onClick={() => window.location.reload()}
           style={{
             width: '100%', background: 'var(--acc)', color: '#fff', border: 0, padding: '10px 0',
-            fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+            fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
             cursor: 'pointer', fontFamily: 'inherit',
           }}
         >

@@ -43,7 +43,7 @@ function segBtn(active, first) {
 }
 
 const calNavBtn = {
-  padding: '2px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, lineHeight: 1.4,
+  padding: '2px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, lineHeight: 1.4,
   border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)',
 };
 
@@ -82,7 +82,6 @@ function toRowTrade(t) {
     sl: fmtPrice(t.sl),
     tp: fmtPrice(t.tp),
     strategy: t.strategy_name || '—',
-    factor: '—',
     when: t.status === 'closed' ? `geschlossen ${fmtBerlinShort(t.closed_at)}` : `offen seit ${fmtBerlinShort(t.opened_at)}`,
     duration: fmtDuration(t.opened_at, t.closed_at),
   };
@@ -119,10 +118,10 @@ function usePage(filterKey) {
 }
 
 const TRADE_COLUMNS = {
-  pro: '74px 74px 70px 92px 92px 92px minmax(130px, 1.4fr) 60px 84px minmax(96px, 1fr)',
+  pro: '74px 74px 76px 88px 88px 88px minmax(140px, 1fr) 84px 120px',
   simple: '90px 80px minmax(150px, 1fr) 190px 110px',
 };
-const TRADE_MIN_WIDTH = { pro: 960, simple: 680 };
+const TRADE_MIN_WIDTH = { pro: 916, simple: 680 };
 
 export default function LogPage() {
   const { dense, simple } = useApp();
@@ -222,31 +221,31 @@ export default function LogPage() {
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 14, padding: '8px 14px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Status</div>
-        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Status</div>
+        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <button onClick={() => setLogStatus('all')} style={segBtn(logStatus === 'all', true)}>ALLE</button>
           <button onClick={() => setLogStatus('open')} style={segBtn(logStatus === 'open')}>OFFEN</button>
           <button onClick={() => setLogStatus('closed')} style={segBtn(logStatus === 'closed')}>GESCHLOSSEN</button>
         </div>
         {!simple && <>
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Quelle</div>
-        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Quelle</div>
+        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <button onClick={() => setLogSrc('all')} style={segBtn(logSrc === 'all', true)}>ALLE</button>
           <button onClick={() => setLogSrc('mt5')} style={segBtn(logSrc === 'mt5')}>MT5</button>
           <button onClick={() => setLogSrc('exchange')} style={segBtn(logSrc === 'exchange')}>KRAKEN/BINANCE</button>
         </div>
         </>}
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Tag</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Tag</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <input
             type="date"
             value={dateFilter ?? ''}
             max={todayBerlinDateStr()}
             onChange={(e) => applyDateFilter(e.target.value || null)}
             style={{
-              fontFamily: 'inherit', fontSize: 10, padding: '3px 6px',
+              fontFamily: 'inherit', fontSize: 12, padding: '3px 6px',
               background: 'var(--panel3)', border: `1px solid ${dateFilter ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
             }}
           />
@@ -269,17 +268,17 @@ export default function LogPage() {
         <div className="sc-stack" style={{ display: 'grid', gridTemplateRows: simple ? '1fr' : 'auto 1fr', gap: 1, background: 'var(--line)', minWidth: 0 }}>
           <ErrorBoundary>
           <div style={{ background: 'var(--panel)' }}>
-            <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{tradesPanelLabel} ({tradesTotal.toLocaleString('de-DE')})</div>
+            <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{tradesPanelLabel} ({tradesTotal.toLocaleString('de-DE')})</div>
             <StatusPanel loading={tradesQ.loading && !tradesQ.data} error={tradesQ.error} onRetry={tradesQ.reload} />
             {tradesQ.data && !tradesQ.error && trades.length === 0 && (
               <div style={{ padding: '14px 12px', fontSize: 12, color: 'var(--txt2)' }}>{nothingFound('Trades')}</div>
             )}
             {!tradesQ.error && trades.length > 0 && (
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto', opacity: tradesQ.loading ? 0.5 : 1 }}>
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflowX: 'auto', opacity: tradesQ.loading ? 0.5 : 1 }}>
                 <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: columns, gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth }}>
                   <div>MARKT</div><div>RICHTUNG</div>
                   {simple ? <><div>STRATEGIE</div><div>ZEIT</div></> : <>
-                    <div style={right}>MENGE</div><div style={right}>EINSTIEG</div><div style={right}>STOP</div><div style={right}>ZIEL</div><div>STRATEGIE</div><div style={right}>FAKTOR</div><div style={right}>LAUFZEIT</div>
+                    <div style={right}>MENGE</div><div style={right}>EINSTIEG</div><div style={right}>STOP</div><div style={right}>ZIEL</div><div>STRATEGIE</div><div style={right}>LAUFZEIT</div>
                   </>}
                   <div style={right}>ERGEBNIS</div>
                 </div>
@@ -295,7 +294,6 @@ export default function LogPage() {
                         <div data-label="Menge" style={right}>{t.vol}</div><div data-label="Einstieg" style={right}>{t.entryFmt}</div>
                         <div data-label="Stop" style={right}>{t.sl}</div><div data-label="Ziel" style={right}>{t.tp}</div>
                         <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
-                        <div className="sc-hide-mobile" style={{ textAlign: 'right', color: 'var(--acc)' }}>{t.factor}</div>
                         <div data-label="Laufzeit" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
                       </>}
                       <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
@@ -311,7 +309,7 @@ export default function LogPage() {
           {!simple && (
           <ErrorBoundary>
           <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>
+            <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>
               {logStatus !== 'all' ? 'Aktivität zu diesen Trades' : 'Aktivitäts-Historie'}{dateFilter ? ` · ${fmtDeDate(dateFilter)}` : ''} ({activityTotal.toLocaleString('de-DE')})
             </div>
             <StatusPanel loading={activityQ.loading && !activityQ.data} error={activityQ.error} onRetry={activityQ.reload} />
@@ -319,12 +317,12 @@ export default function LogPage() {
               <div style={{ padding: '14px 10px', fontSize: 12, color: 'var(--txt2)' }}>{nothingFound('Log-Einträge')}</div>
             )}
             {!activityQ.error && activityLog.length > 0 && (
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, lineHeight: 1.9, padding: '7px 10px', opacity: activityQ.loading ? 0.5 : 1 }}>
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, lineHeight: 1.9, padding: '7px 10px', opacity: activityQ.loading ? 0.5 : 1 }}>
                 {activityLog.map((a) => (
                   <div key={a.id} style={{ borderBottom: '1px solid var(--line)', padding: '3px 0', color: 'var(--txt2)', overflowWrap: 'anywhere' }}>
                     <span style={{ color: 'var(--txt3)' }}>{a.time}</span>{' '}
                     <span style={{ color: 'var(--txt3)', width: 52, display: 'inline-block' }}>{a.src}</span>{' '}
-                    <span style={{ color: a.mark === '·' ? 'var(--txt3)' : 'var(--acc)' }}>{a.mark}</span> {a.text}
+                    <span style={{ color: a.mark === '·' ? 'var(--txt3)' : 'var(--txt)' }}>{a.mark}</span> {a.text}
                   </div>
                 ))}
               </div>
@@ -337,11 +335,11 @@ export default function LogPage() {
 
         <ErrorBoundary>
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Ergebnis-Kalender</div>
+          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Ergebnis-Kalender</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 0' }}>
             <button onClick={() => shiftMonth(-1)} aria-label="Vorheriger Monat" title="Vorheriger Monat" className="sc-cal-nav" style={calNavBtn}>‹</button>
             <button onClick={() => shiftMonth(1)} disabled={isCurrentMonth} aria-label="Nächster Monat" title="Nächster Monat" className="sc-cal-nav" style={{ ...calNavBtn, opacity: isCurrentMonth ? 0.35 : 1, cursor: isCurrentMonth ? 'default' : 'pointer' }}>›</button>
-            <div style={{ flex: 1, fontSize: 12, fontWeight: 600, paddingLeft: 4 }}>{calendarTitle}</div>
+            <div style={{ flex: 1, fontSize: 13, fontWeight: 600, paddingLeft: 4 }}>{calendarTitle}</div>
             {!isCurrentMonth && (
               <button onClick={() => setCalMonth(null)} className="sc-cal-nav" style={calNavBtn}>Aktueller Monat</button>
             )}
@@ -349,7 +347,7 @@ export default function LogPage() {
           <StatusPanel loading={calendarQ.loading} error={calendarQ.error} onRetry={calendarQ.reload} />
           {!calendarQ.loading && !calendarQ.error && (
           <div style={{ padding: '10px 12px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 3, fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)', textAlign: 'center', marginBottom: 4 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 3, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', textAlign: 'center', marginBottom: 4 }}>
               {WEEKDAYS.map(d => <div key={d}>{d}</div>)}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 3 }}>
@@ -364,9 +362,9 @@ export default function LogPage() {
                 } else {
                   const neg = c.total < 0;
                   pnlShort = (c.total >= 0 ? '+' : '−') + Math.abs(Math.round(c.total));
-                  pnlColor = neg ? 'var(--acc)' : 'var(--txt)';
-                  bg = neg ? 'var(--accsoft)' : 'var(--panel3)';
-                  border = selected ? 'var(--acc)' : (neg ? 'var(--acc2)' : 'var(--line2)');
+                  pnlColor = neg ? 'var(--neg)' : 'var(--pos)';
+                  bg = neg ? 'var(--negsoft)' : 'var(--panel3)';
+                  border = selected ? 'var(--acc)' : (neg ? 'var(--negline)' : 'var(--line2)');
                   dayColor = 'var(--txt2)';
                 }
                 return (
@@ -375,8 +373,8 @@ export default function LogPage() {
                     onClick={() => applyDateFilter(`${calendarQ.data.year}-${pad2(calendarQ.data.month)}-${pad2(c.day)}`)}
                     style={{ aspectRatio: '1', background: bg, border: `1px solid ${border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontFamily: "'IBM Plex Mono',monospace", padding: 2 }}
                   >
-                    <div style={{ fontSize: 9, color: dayColor }}>{c.day}</div>
-                    {c.hasData && <div style={{ fontSize: 8, color: pnlColor, marginTop: 1 }}>{pnlShort}</div>}
+                    <div style={{ fontSize: 11, color: dayColor }}>{c.day}</div>
+                    {c.hasData && <div style={{ fontSize: 11, color: pnlColor, marginTop: 1 }}>{pnlShort}</div>}
                   </button>
                 );
               })}
@@ -384,16 +382,16 @@ export default function LogPage() {
           </div>
           )}
           <div style={{ padding: '10px 12px', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{highlightedDay ? `Ergebnis am ${highlightedDay}.${simple ? '' : ' nach Quelle'}` : 'Kein Tag ausgewählt'}</div>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{highlightedDay ? `Ergebnis am ${highlightedDay}.${simple ? '' : ' nach Quelle'}` : 'Kein Tag ausgewählt'}</div>
             {!simple && <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div style={{ width: 9, height: 9, background: 'var(--txt2)' }} /><div style={{ flex: 1, color: 'var(--txt2)' }}>MT5</div><div>{selDay ? fmtUsd(selDay.mt5) : '—'}</div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div style={{ width: 9, height: 9, background: 'var(--acc)' }} /><div style={{ flex: 1, color: 'var(--txt2)' }}>Kraken/Binance</div><div>{selDay ? fmtUsd(selDay.exch) : '—'}</div>
             </div>
             </>}
-            <div style={{ display: 'flex', alignItems: 'center', paddingTop: 5, borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', paddingTop: 5, borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div style={{ flex: 1, color: 'var(--txt2)' }}>Gesamt</div><div style={{ fontWeight: 600 }}>{selDay ? fmtUsd(selDay.total) : '—'}</div>
             </div>
           </div>

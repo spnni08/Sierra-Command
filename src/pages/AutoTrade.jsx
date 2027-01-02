@@ -72,7 +72,7 @@ function toCardStrategy(row) {
     sessionIdx: sessionIdxFromFilter(settings.session_filter),
     corr: settings.correlation_limit ?? 0.8,
     newsIdx: newsIdxFromThreshold(settings.news_filter_threshold),
-    factors: factorCount ? `${factorCount}/7` : '—',
+    factors: factorCount,
   };
 }
 
@@ -87,22 +87,22 @@ function StrategyCard({ st, simple, onToggle, onRisk, onSession, onCorr, onNews 
             {st.active && <span style={{ position: 'absolute', inset: 2, background: 'var(--acc)', display: 'block' }} />}
           </span>
         </button>
-        <div style={{ fontWeight: 700, fontSize: 12, letterSpacing: '0.03em' }}>{st.name}</div>
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)' }}>{st.market}</div>
+        <div style={{ fontWeight: 700, fontSize: 13, letterSpacing: '0.03em' }}>{st.name}</div>
+        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)' }}>{st.market}</div>
         <div style={{ flex: 1 }} />
-        {!simple && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt2)' }}>Faktoren {st.factors}</div>}
+        {!simple && st.factors > 0 && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>{st.factors} von 7 Faktoren</div>}
       </div>
 
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <div style={{ flex: 1, color: 'var(--txt2)' }}>Risiko pro Trade</div><div>{fmtDec(st.risk ?? 1, 1)} %</div>
         </div>
         <input type="range" min="0.1" max="2" step="0.1" value={st.risk} onChange={onRisk} style={{ width: '100%', accentColor: 'var(--acc)', height: 14 }} />
       </div>
 
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 11 }}>Session-Filter</div>
-        <select value={st.sessionIdx} onChange={onSession} aria-label="Session-Filter" style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, padding: '3px 6px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)' }}>
+        <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 12 }}>Session-Filter</div>
+        <select value={st.sessionIdx} onChange={onSession} aria-label="Session-Filter" style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '3px 6px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)' }}>
           {SESSIONS.map((label, i) => <option key={label} value={i}>{label}</option>)}
         </select>
       </div>
@@ -116,9 +116,9 @@ function StrategyCard({ st, simple, onToggle, onRisk, onSession, onCorr, onNews 
       {!simple && <>
       <div
         title="Noch nicht aktiv — wird derzeit von keiner Risiko-Regel ausgewertet"
-        style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, opacity: 0.4 }}
+        style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, opacity: 0.7 }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <div style={{ flex: 1, color: 'var(--txt2)' }}>Korrelationsgrenze (ρ) · noch nicht aktiv</div><div>{fmtDec(st.corr ?? 0.8, 2)}</div>
         </div>
         <input type="range" min="0.5" max="1" step="0.05" value={st.corr} onChange={onCorr} disabled style={{ width: '100%', accentColor: 'var(--acc)', height: 14, cursor: 'not-allowed' }} />
@@ -126,10 +126,10 @@ function StrategyCard({ st, simple, onToggle, onRisk, onSession, onCorr, onNews 
 
       <div
         title="Noch nicht aktiv — wird derzeit von keiner Risiko-Regel ausgewertet"
-        style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, opacity: 0.4 }}
+        style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, opacity: 0.7 }}
       >
-        <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 11 }}>News-Filter-Schwelle · noch nicht aktiv</div>
-        <button onClick={onNews} disabled style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '3px 9px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)', cursor: 'not-allowed' }}>{NEWSLV[st.newsIdx]}</button>
+        <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 12 }}>News-Filter-Schwelle · noch nicht aktiv</div>
+        <button onClick={onNews} disabled style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '3px 9px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)', cursor: 'not-allowed' }}>{NEWSLV[st.newsIdx]}</button>
       </div>
       </>}
     </div>
@@ -196,21 +196,21 @@ export default function AutoTrade() {
   return (
     <div className="sc-page-split" style={{ height: '100%', display: 'grid', gridTemplateRows: 'auto auto auto 1fr', background: 'var(--line)', gap: 1, minHeight: 0 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>Auto-Trade-Einstellungen</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>Auto-Trade-Einstellungen</div>
         <div style={{ flex: 1 }} />
-        {saveError && <div role="alert" style={{ fontSize: 11, color: 'var(--neg)' }}>Nicht gespeichert, bitte erneut versuchen</div>}
+        {saveError && <div role="alert" style={{ fontSize: 12, color: 'var(--neg)' }}>Nicht gespeichert, bitte erneut versuchen</div>}
         <button disabled={!risk || saving} onClick={() => saveRisk({ autoTradingEnabled: !auto })} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 0, padding: 0, cursor: 'pointer', opacity: saving ? 0.5 : 1, fontFamily: 'inherit', color: 'var(--txt)' }}>
           <span style={{ width: 34, height: 16, border: '1px solid var(--line2)', background: 'var(--panel3)', display: 'block', position: 'relative' }}>
             {auto
               ? <span style={{ position: 'absolute', top: 1, right: 1, width: 15, height: 12, background: 'var(--acc)', display: 'block' }} />
               : <span style={{ position: 'absolute', top: 1, left: 1, width: 15, height: 12, background: 'var(--line2)', display: 'block' }} />}
           </span>
-          <span style={{ fontSize: 12, fontWeight: 600 }}>Automatischer Handel: {autoLabel}</span>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Automatischer Handel: {autoLabel}</span>
         </button>
       </div>
 
       <div style={{ background: 'var(--panel)', padding: '11px 16px', display: 'flex', flexWrap: 'wrap', gap: 22 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <span style={{ color: 'var(--txt2)' }}>Tages-Verlustlimit</span>
           {risk ? (
             <select
@@ -224,14 +224,14 @@ export default function AutoTrade() {
           ) : <span style={{ fontWeight: 600 }}>—</span>}
         </label>
         {limitRows(risk).map(([label, value]) => (
-          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}><div style={{ color: 'var(--txt2)' }}>{label}</div><div style={{ fontWeight: 600 }}>{value}</div></div>
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}><div style={{ color: 'var(--txt2)' }}>{label}</div><div style={{ fontWeight: 600 }}>{value}</div></div>
         ))}
       </div>
 
-      <div style={{ padding: '6px 16px', background: 'var(--panel)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>
+      <div style={{ padding: '6px 16px', background: 'var(--panel)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>
         Pro Strategie ({strategies.length})
         {risk?.demoAccountUsd && (
-          <div style={{ marginTop: 4, fontSize: 11, letterSpacing: 0, textTransform: 'none', color: 'var(--txt2)' }}>
+          <div style={{ marginTop: 4, fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--txt2)' }}>
             „Risiko pro Trade“ bestimmt die Positionsgröße, gerechnet auf ein festes Demo-Konto von {risk.demoAccountUsd.toLocaleString('de-DE')} $. Öffnen normale und SL-Variante zusammen, teilen sie sich das Risiko.
           </div>
         )}

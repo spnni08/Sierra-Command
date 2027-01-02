@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useMemo } from 'react';
+import { createContext, useContext, useEffect, useState, useMemo } from 'react';
 
 const AppContext = createContext(null);
 
@@ -35,6 +35,8 @@ function readTradeNotificationsSetting() {
 export function AppProvider({ children }) {
   const [theme, setTheme] = useState('dark');
   const [mode, setModeState] = useState(readViewMode); // 'pro' | 'simple'
+  // On <html> too, for the page background and the browser's own controls.
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   const [settingsUnlocked, setSettingsUnlocked] = useState(false);
   const [tradeNotificationsEnabled, setTradeNotificationsEnabled] = useState(readTradeNotificationsSetting);
   const [lastVisitedByGroup, setLastVisitedByGroup] = useState(readLastVisitedByGroup);

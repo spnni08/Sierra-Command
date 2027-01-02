@@ -71,7 +71,7 @@ function tfStyle(active) {
 
 function symBtnStyle(active) {
   return {
-    padding: '2px 8px', fontFamily: 'inherit', fontWeight: 700, fontSize: 12,
+    padding: '2px 8px', fontFamily: 'inherit', fontWeight: 700, fontSize: 13,
     border: active ? '1px solid var(--acc)' : '1px solid var(--line2)',
     background: active ? 'var(--acc)' : 'transparent',
     color: active ? '#fff' : 'var(--txt)',
@@ -81,7 +81,7 @@ function symBtnStyle(active) {
 
 function stepBtnStyle(disabled) {
   return {
-    padding: '3px 10px', fontFamily: 'inherit', fontSize: 12, border: '1px solid var(--line2)', background: 'transparent',
+    padding: '3px 10px', fontFamily: 'inherit', fontSize: 13, border: '1px solid var(--line2)', background: 'transparent',
     color: 'var(--txt)', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1,
   };
 }
@@ -99,7 +99,7 @@ function fmtDistance(level, entry) {
 function ChartTrades({ market, trades, livePnl, ready, onMarket }) {
   const here = trades.filter((t) => sameMarket(t.symbol, market.sym));
   const elsewhere = MARKETS.filter((m) => m.sym !== market.sym && trades.some((t) => sameMarket(t.symbol, m.sym)));
-  const strip = { display: 'flex', alignItems: 'center', gap: '4px 16px', padding: '5px 9px', borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, background: 'var(--panel2)', flexWrap: 'wrap', color: 'var(--txt2)' };
+  const strip = { display: 'flex', alignItems: 'center', gap: '4px 16px', padding: '5px 9px', borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, background: 'var(--panel2)', flexWrap: 'wrap', color: 'var(--txt2)' };
   const val = { color: 'var(--txt)' };
   if (!ready) return null;
   if (here.length === 0) {
@@ -175,7 +175,7 @@ export default function ProTerminal() {
             )}
             {backtestShown ? (
               <>
-                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>
+                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>
                   {marketLabel(run.run.symbol)} · {trade ? `Trade ${selected + 1} von ${run.trades.length}` : `${run.trades.length} ${run.trades.length === 1 ? 'Einstieg' : 'Einstiege'}`}
                 </div>
                 <div style={{ flex: 1 }} />
@@ -195,7 +195,7 @@ export default function ProTerminal() {
                   ))}
                 </div>
                 <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
-                <div style={{ display: 'flex', gap: 0, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+                <div style={{ display: 'flex', gap: 0, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
                   {TF.map(t => <div key={t} onClick={() => setActiveTf(t)} style={tfStyle(t === activeTf)}>{t}</div>)}
                 </div>
               </>
@@ -214,7 +214,7 @@ export default function ProTerminal() {
         <ErrorBoundary>
         {backtestShown ? (
         <div style={{ background: 'var(--panel)' }}>
-          <div style={{ padding: '5px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Trades im Backtest ({run.trades.length})</div>
+          <div style={{ padding: '5px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Trades im Backtest ({run.trades.length})</div>
           <div className="sc-bt-trades" style={{ maxHeight: 230, overflow: 'auto' }}>
             <BacktestTrades key={run.run.id} trades={run.trades} selected={selected} onSelect={showTrade} />
           </div>
@@ -222,9 +222,9 @@ export default function ProTerminal() {
         ) : (
         <div style={{ background: 'var(--panel)' }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '5px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)' }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Aktuelle Trades</div>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Aktuelle Trades</div>
             <div style={{ flex: 1 }} />
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>
               {trades.length} offen · schwebend{' '}
               <span style={{ color: liveTotalColor(trades, livePnl) }}>{fmtSignedLivePnlTotal(trades.map(t => livePnl.get(t.id)?.pnl))}</span>
               {priceWarning && <span style={{ color: 'var(--neg)' }}> · {priceWarning}</span>}
@@ -232,7 +232,7 @@ export default function ProTerminal() {
           </div>
           <StatusPanel loading={openTradesQ.loading} error={openTradesQ.error} onRetry={openTradesQ.reload} />
           {!openTradesQ.loading && !openTradesQ.error && (
-          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
+          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflowX: 'auto' }}>
             <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '4px 9px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
               <div>MARKT</div><div>RICHTUNG</div><div style={{ textAlign: 'right' }}>MENGE</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>STOP</div><div style={{ textAlign: 'right' }}>ZIEL</div><div style={{ textAlign: 'right' }}>STRATEGIE</div><div style={{ textAlign: 'right' }}>ERGEBNIS</div>
             </div>
