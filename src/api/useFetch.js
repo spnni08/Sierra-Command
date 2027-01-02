@@ -46,8 +46,14 @@ export function useFetch(fn, deps, { pollMs } = {}) {
 
   useEffect(() => {
     if (!pollMs) return undefined;
-    const id = setInterval(() => load({ background: true }), pollMs);
-    return () => clearInterval(id);
+    // Cancelled along with the interval: when the deps change (e.g. another
+    // calendar month), a late answer for the old ones must not win.
+    let cancelPoll;
+    const id = setInterval(() => { cancelPoll = load({ background: true }); }, pollMs);
+    return () => {
+      clearInterval(id);
+      cancelPoll?.();
+    };
   }, [load, pollMs]);
 
   return { data, loading, error, reload: load };

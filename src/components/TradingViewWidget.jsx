@@ -57,7 +57,7 @@ function loadTvScript() {
  * Reusable free TradingView "Advanced Chart" embed widget.
  *
  * Known limitation (see README "TradingView widget color scheme" section):
- * the app's own CandlestickChart uses a deliberate neutral grey (up) /
+ * the app uses a deliberate neutral grey (up) /
  * black (down) color scheme instead of TradingView's default green/red.
  * The free embed widget DOES expose `overrides` for
  * `mainSeriesProperties.candleStyle.*`, so we apply the same neutral
@@ -111,7 +111,7 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
         withdateranges: false,
         save_image: false,
         container_id: containerId,
-        // Neutral grey/black candle scheme, matching CandlestickChart.jsx.
+        // Neutral grey/black candle scheme.
         overrides: {
           'mainSeriesProperties.candleStyle.upColor': upColor,
           'mainSeriesProperties.candleStyle.downColor': downColor,
