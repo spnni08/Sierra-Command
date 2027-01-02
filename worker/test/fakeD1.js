@@ -61,6 +61,7 @@ export function createFakeD1(overrides = {}) {
       }
     });
     tables[table] = tables[table] ?? [];
+    if (/ON CONFLICT\(key\) DO UPDATE/i.test(sql)) tables[table] = tables[table].filter((r) => r.key !== row.key);
     tables[table].push(row);
     return row;
   }
@@ -118,7 +119,7 @@ export function createFakeD1(overrides = {}) {
     const strategy = tables.strategies.find((s) => s.id === args[0]);
     if (!strategy) return null;
     const settings = tables.strategy_settings.find((s) => s.strategy_id === args[0]);
-    return { active: strategy.active, session_filter: settings?.session_filter ?? null };
+    return { active: strategy.active, session_filter: settings?.session_filter ?? null, risk_per_trade_pct: settings?.risk_per_trade_pct ?? null };
   }
 
   function selectOne(sql, args) {
@@ -168,7 +169,7 @@ export function createFakeD1(overrides = {}) {
       .map((t) => {
         const signal = tables.signals.find((s) => s.id === t.signal_id);
         const settings = tables.strategy_settings.find((s) => s.strategy_id === signal?.strategy_id);
-        return { ...t, pos_key: t.position_group_id ?? t.id, risk_per_trade_pct: settings?.risk_per_trade_pct ?? null };
+        return { ...t, pos_key: t.position_group_id ?? t.id, risk_per_trade_pct: t.risk_per_trade_pct ?? settings?.risk_per_trade_pct ?? null };
       });
   }
 

@@ -99,6 +99,19 @@ export function fetchRiskSettings() {
   return getJson('/api/risk-settings');
 }
 
+// `patch`: { autoTradingEnabled?, dailyLossLimitPct? } — antwortet mit dem
+// gespeicherten Stand.
+export async function putRiskSettings(patch) {
+  const res = await fetch(`${BASE_URL}/api/risk-settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(patch),
+  });
+  if (res.status === 401) handleUnauthorized('/api/risk-settings');
+  if (!res.ok) throw new Error(`Worker antwortete mit ${res.status}`);
+  return (await res.json()).data;
+}
+
 export function fetchStrategies() {
   return getJson('/api/strategies');
 }

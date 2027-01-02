@@ -223,7 +223,7 @@ async function warnMissingFieldsOncePerDay(env, strategyKey, missing) {
 
 async function getStrategyRiskContext(env, strategyKey) {
   const row = await env.DB.prepare(
-    `SELECT s.active AS active, ss.session_filter AS session_filter
+    `SELECT s.active AS active, ss.session_filter AS session_filter, ss.risk_per_trade_pct AS risk_per_trade_pct
      FROM strategies s
      LEFT JOIN strategy_settings ss ON ss.strategy_id = s.id
      WHERE s.id = ?`
@@ -236,7 +236,7 @@ async function getStrategyRiskContext(env, strategyKey) {
   } catch {
     sessionFilter = [];
   }
-  return { active: !!(row?.active ?? 1), sessionFilter };
+  return { active: !!(row?.active ?? 1), sessionFilter, riskPerTradePct: row?.risk_per_trade_pct ?? null };
 }
 
 async function processWebhook(request, env, strategyKey) {
@@ -384,10 +384,10 @@ async function processWebhook(request, env, strategyKey) {
 
   const tradeId = makeId(`trd-${strategyKey}`);
   await env.DB.prepare(
-    `INSERT INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_mode, timeframe, factor_state, position_group_id, opened_at, closed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'binance_testnet', 'open', NULL, ?, ?, ?, ?, ?, NULL)`
+    `INSERT INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_mode, timeframe, factor_state, position_group_id, risk_per_trade_pct, opened_at, closed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'binance_testnet', 'open', NULL, ?, ?, ?, ?, ?, ?, NULL)`
   )
-    .bind(tradeId, signalId, symbol, direction, entry, sl, tp, volume, dbExitMode(strategy.exit.mode), timeframe, factorState, positionGroupId, ts)
+    .bind(tradeId, signalId, symbol, direction, entry, sl, tp, volume, dbExitMode(strategy.exit.mode), timeframe, factorState, positionGroupId, riskContext.riskPerTradePct, ts)
     .run();
 
   await logActivity(
@@ -408,13 +408,14 @@ async function processWebhook(request, env, strategyKey) {
       .bind(pairedSignalId, slKey, symbol, ts, legacyPassed ? 1 : 0, factorState, dbExitMode(slStrategy.exit.mode), ts)
       .run();
 
+    const { riskPerTradePct: pairedRiskPct } = await getStrategyRiskContext(env, slKey);
     const paired = resolveBracket(slStrategy.exit, direction, entry, payload);
     const pairedTradeId = makeId(`trd-${slKey}`);
     await env.DB.prepare(
-      `INSERT INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_mode, timeframe, factor_state, position_group_id, opened_at, closed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'binance_testnet', 'open', NULL, ?, ?, ?, ?, ?, NULL)`
+      `INSERT INTO trades (id, signal_id, symbol, direction, entry, sl, tp, volume, source, status, pnl, exit_mode, timeframe, factor_state, position_group_id, risk_per_trade_pct, opened_at, closed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'binance_testnet', 'open', NULL, ?, ?, ?, ?, ?, ?, NULL)`
     )
-      .bind(pairedTradeId, pairedSignalId, symbol, direction, entry, paired.sl, paired.tp, volume, dbExitMode(slStrategy.exit.mode), timeframe, factorState, positionGroupId, ts)
+      .bind(pairedTradeId, pairedSignalId, symbol, direction, entry, paired.sl, paired.tp, volume, dbExitMode(slStrategy.exit.mode), timeframe, factorState, positionGroupId, pairedRiskPct, ts)
       .run();
 
     await logActivity(

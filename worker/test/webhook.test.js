@@ -467,6 +467,21 @@ describe('risk engine blocks a trade but keeps the signal accepted', () => {
     expect(body.data.riskReason).toBe('daily_loss_limit');
   });
 
+  it('a later change of "Risiko pro Trade" does not shrink an earlier loss', async () => {
+    const env = makeEnv({ app_settings: [{ key: 'daily_loss_limit_pct', value: '1' }] });
+    const settings = env.tables.strategy_settings.filter((s) => s.strategy_id.startsWith('crypto_ict_smc'));
+    settings.forEach((s) => { s.risk_per_trade_pct = 1; });
+    await postWebhook('crypto_ict_smc', ictSmcLongPayload, env);
+    for (const t of env.tables.trades) {
+      expect(t.risk_per_trade_pct).toBe(1);
+      Object.assign(t, { status: 'closed', entry: 100, sl: 90, volume: 1, pnl: -10, closed_at: new Date().toISOString().replace('T', ' ').slice(0, 19) });
+    }
+    settings.forEach((s) => { s.risk_per_trade_pct = 0.1; });
+
+    const body = await (await postWebhook('crypto_ict_smc', ictSmcLongPayload, env)).json();
+    expect(body.data.riskReason).toBe('daily_loss_limit');
+  });
+
   it('trading hours window blocks outside its configured range', async () => {
     const currentHour = new Date().getUTCHours();
     const closedWindowStart = (currentHour + 1) % 24;

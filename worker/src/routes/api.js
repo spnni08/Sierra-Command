@@ -12,7 +12,7 @@ import { signSettingsSession, signAppSession, hashPassword } from '../auth.js';
 import { berlinDayRangeUtc, berlinMonthRangeUtc, berlinDateParts, berlinDayOfMonth, isValidDateStr } from '../lib/berlinDay.js';
 import { SESSION_KEYS } from '../lib/sessions.js';
 import { isRegisteredStrategy } from '../strategies/index.js';
-import { getRiskSettings } from '../risk/riskEngine.js';
+import { getRiskSettings, updateRiskSettings } from '../risk/riskEngine.js';
 
 export async function handleApiRoute(request, url, env) {
   const path = url.pathname.replace(/^\/api/, '');
@@ -71,8 +71,19 @@ export async function handleApiRoute(request, url, env) {
     return getCredentials(env);
   }
 
-  // Read-only: the global limits the risk engine enforces (Auto-Trade header).
+  // The global switch and limits the risk engine enforces (Auto-Trade header).
   if (path === '/risk-settings' && request.method === 'GET') {
+    return Response.json({ data: await getRiskSettings(env) });
+  }
+  if (path === '/risk-settings' && request.method === 'PUT') {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ error: 'invalid_json' }, { status: 400 });
+    }
+    const error = await updateRiskSettings(env, body);
+    if (error) return Response.json({ error }, { status: 400 });
     return Response.json({ data: await getRiskSettings(env) });
   }
 
