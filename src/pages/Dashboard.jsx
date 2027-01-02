@@ -45,7 +45,7 @@ function toDemoStatRow(row) {
     id: row.strategyId,
     name: row.name,
     active: row.active,
-    cells: row.tradeCount > 0 && [
+    cells: (row.tradeCount > 0 || row.openCount > 0) && [
       fmtInt(row.openCount),
       fmtInt(row.tradeCount),
       fmtStatPct(row.winRate),
@@ -353,7 +353,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         {!statsQ.loading && !statsQ.error && (
           <StrategyStatsTable
             columns={isBacktest ? ['MARKT', 'TRADES', 'TREFFERQUOTE', 'PROFIT-F.', 'MAX. DD'] : ['OFFEN', 'TRADES', 'TREFFERQUOTE', 'JE TRADE', 'ERGEBNIS']}
-            emptyText={isBacktest ? 'Noch kein Backtest gelaufen' : 'Noch keine geschlossenen Trades'}
+            emptyText={isBacktest ? 'Noch kein Backtest gelaufen' : 'Noch keine Trades'}
             rows={strategyStats}
           />
         )}
