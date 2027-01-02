@@ -1,13 +1,13 @@
 // Backtest der ICT-Strategien auf echten 15-Minuten-Kerzen, Ergebnis in R.
 //
 // Signale und Regeln kommen unverändert aus den Adaptern und dem
-// Strategie-Register. Eigene Schleife statt engine.js, weil die an D1 und
-// CoinGecko hängt (dort höchstens 4h-Kerzen). Gleiche Konventionen wie dort:
+// Strategie-Register. Genutzt vom Rückblick und vom Backtest der App
+// (../engine.js); der Forward-Test folgt denselben Regeln Kerze für Kerze.
 // Trifft eine Kerze Stop und Ziel, zählt der Stop; höchstens ein offener Trade.
 // Auf der Einstiegskerze wird kein Ausstieg geprüft, außer bei Limit-Einstiegen
 // (signal.entryPrice): Läuft die Kerze danach bis zum Stop, ist der Trade verloren.
 //
-// Zwei bewusste Abweichungen, beide zu Ungunsten des Ergebnisses:
+// Zwei vorsichtige Annahmen, beide zu Ungunsten des Ergebnisses:
 //   - Ein nachgezogener Stop gilt erst ab der nächsten Kerze.
 //   - Eröffnet eine Kerze hinter dem Stop, gilt der schlechtere Eröffnungskurs.
 import { atr as computeAtr } from '../indicators.js';
@@ -22,10 +22,11 @@ function bracket(strategy, signal, entry, dir, atrValue) {
 /**
  * @param candles  { timestamp, open, high, low, close }, chronologisch
  * @param from     Trades werden erst ab diesem Zeitpunkt eröffnet (davor nur Vorlauf)
+ * @param settings Schwellenwerte der Strategie (strategy_settings.params_json)
  * Rückgabe: Trades ohne Kosten; reason 'period_end' = am Datenende noch offen.
  */
-export function simulateCandles({ candles, strategy, adapter, warmupBars, from = -Infinity }) {
-  const built = adapter(candles, {});
+export function simulateCandles({ candles, strategy, adapter, warmupBars, from = -Infinity, settings = {} }) {
+  const built = adapter(candles, settings);
   const signalAt = typeof built === 'function' ? built : built.signalAt;
   const trailAnchorAt = built.trailAnchorAt ?? null;
   const { mode } = strategy.exit;

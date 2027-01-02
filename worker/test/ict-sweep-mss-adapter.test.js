@@ -3,7 +3,6 @@ import { buildIctSweepMss, DEFAULT_PARAMS } from '../src/backtest/ictSweepMssAda
 import { ADAPTERS, ADAPTER_WARMUP_BARS, PARTIAL_ADAPTERS } from '../src/backtest/adapters.js';
 import { simulateCandles, tradeNetR } from '../src/backtest/rueckblick/simulateCandles.js';
 import { getStrategy } from '../src/strategies/index.js';
-import { REAL_OHLC_STRATEGY_IDS, INTRADAY_FOREX_STRATEGY_IDS } from '../src/backtest/candles.js';
 
 function c(open, high, low, close, ts) {
   return { open, high, low, close, volume: 1000, timestamp: ts };
@@ -217,12 +216,5 @@ describe('ict_sweep_mss registered in the backtest engine', () => {
     expect(ADAPTER_WARMUP_BARS.ict_sweep_mss_sl).toBeGreaterThan(0);
     expect(typeof PARTIAL_ADAPTERS.ict_sweep_mss).toBe('string');
     expect(typeof PARTIAL_ADAPTERS.ict_sweep_mss_sl).toBe('string');
-  });
-
-  it('is registered as a real-OHLC crypto strategy and an intraday forex/index strategy', () => {
-    expect(REAL_OHLC_STRATEGY_IDS.has('ict_sweep_mss')).toBe(true);
-    expect(REAL_OHLC_STRATEGY_IDS.has('ict_sweep_mss_sl')).toBe(true);
-    expect(INTRADAY_FOREX_STRATEGY_IDS.has('ict_sweep_mss')).toBe(true);
-    expect(INTRADAY_FOREX_STRATEGY_IDS.has('ict_sweep_mss_sl')).toBe(true);
   });
 });
