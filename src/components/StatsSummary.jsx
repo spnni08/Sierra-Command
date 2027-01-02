@@ -8,9 +8,9 @@ const FORMER_COLUMNS = 'minmax(130px,1.3fr) 70px 70px 110px 110px 90px 150px';
 function Figure({ label, value, sub }) {
   return (
     <div>
-      <div style={{ fontSize: 11, color: 'var(--txt2)' }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--txt2)' }}>{label}</div>
       <div style={{ ...mono, fontSize: 14, color: 'var(--txt)', marginTop: 2 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11, color: 'var(--txt2)', marginTop: 1 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: 'var(--txt2)', marginTop: 1 }}>{sub}</div>}
     </div>
   );
 }
@@ -32,7 +32,7 @@ export function StatsTotal({ summary, isBacktest }) {
         <Figure label="Trefferquote" value={fmtPct(total.winRate)} />
         <Figure label="Erwartung je Idee" value={fmtR(total.expectancyR)} />
       </div>
-      <div style={{ fontSize: 11, color: 'var(--txt2)', marginTop: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--txt2)', marginTop: 8 }}>
         Normale und SL-Variante desselben Signals zählen hier als eine Idee. R ist der Durchschnitt beider Varianten, Dollar die Summe. {costNote}
       </div>
     </div>
@@ -50,8 +50,8 @@ export function FormerTrades({ summary }) {
     <div style={{ background: 'var(--panel)', padding: '11px 0', flexShrink: 0 }}>
       <div style={{ padding: '0 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }}>
         <div style={{ flex: '1 1 260px' }}>
-          <div style={{ fontSize: 12, fontWeight: 700 }}>Frühere Strategien</div>
-          <div style={{ fontSize: 11, color: 'var(--txt2)', marginTop: 2 }}>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>Frühere Strategien</div>
+          <div style={{ fontSize: 12, color: 'var(--txt2)', marginTop: 2 }}>
             {num(formerCount + withoutResult)} von {num(closedCount)} geschlossenen Trades gehören zu keiner aktuellen Strategie oder haben kein Ergebnis. Sie zählen oben nicht mit.
           </div>
         </div>
@@ -59,14 +59,14 @@ export function FormerTrades({ summary }) {
           <button
             onClick={() => setOpen(!open)}
             aria-expanded={open}
-            style={{ cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, padding: '5px 10px', background: 'var(--panel3)', border: '1px solid var(--line2)', color: 'var(--txt)' }}
+            style={{ cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, padding: '5px 10px', background: 'var(--panel3)', border: '1px solid var(--line2)', color: 'var(--txt)' }}
           >
             {open ? 'Ausblenden' : 'Anzeigen'}
           </button>
         )}
       </div>
       {open && (
-        <div style={{ ...mono, fontSize: 10, overflowX: 'auto', marginTop: 8 }}>
+        <div style={{ ...mono, fontSize: 12, overflowX: 'auto', marginTop: 8 }}>
           <div style={{ display: 'grid', gridTemplateColumns: FORMER_COLUMNS, gap: 8, padding: '4px 12px', minWidth: 800, color: 'var(--txt3)', borderBottom: '1px solid var(--line)' }}>
             <div>STRATEGIE</div>
             {['TRADES', 'IDEEN', 'ERGEBNIS', 'IN DOLLAR', 'WINRATE', 'LETZTER TRADE'].map((h) => <div key={h} style={{ textAlign: 'right' }}>{h}</div>)}
@@ -82,7 +82,7 @@ export function FormerTrades({ summary }) {
         </div>
       )}
       {open && withoutResult > 0 && (
-        <div style={{ padding: '8px 12px 0', fontSize: 11, color: 'var(--txt2)' }}>
+        <div style={{ padding: '8px 12px 0', fontSize: 12, color: 'var(--txt2)' }}>
           Dazu {num(withoutResult)} geschlossene Trades ohne gespeichertes Ergebnis.
         </div>
       )}

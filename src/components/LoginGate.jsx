@@ -48,10 +48,10 @@ export default function LoginGate({ children }) {
           display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'stretch', width: 320,
         }}
       >
-        <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--txt2)', textAlign: 'center' }}>
+        <div style={{ fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--txt2)', textAlign: 'center' }}>
           Anmeldung erforderlich
         </div>
-        <div style={{ fontSize: 11, color: 'var(--txt3)', textAlign: 'center' }}>
+        <div style={{ fontSize: 12, color: 'var(--txt3)', textAlign: 'center' }}>
           Zugangsdaten eingeben, um Sierra Command zu öffnen
         </div>
         <input
@@ -62,7 +62,7 @@ export default function LoginGate({ children }) {
           onChange={(e) => { setError(false); setUsername(e.target.value); }}
           placeholder="Benutzername"
           style={{
-            fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '10px 12px',
+            fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, padding: '10px 12px',
             background: 'var(--panel3)', border: `1px solid ${error ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
           }}
         />
@@ -73,17 +73,17 @@ export default function LoginGate({ children }) {
           onChange={(e) => { setError(false); setPassword(e.target.value); }}
           placeholder="Passwort"
           style={{
-            fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '10px 12px',
+            fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, padding: '10px 12px',
             background: 'var(--panel3)', border: `1px solid ${error ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
           }}
         />
-        {error && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--acc)' }}>Ungültige Anmeldedaten</div>}
+        {error && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--acc)' }}>Ungültige Anmeldedaten</div>}
         <button
           type="submit"
           disabled={submitting}
           style={{
             padding: '10px 0', background: 'var(--acc2, #2f6fed)', border: 'none', color: '#fff',
-            fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, cursor: submitting ? 'default' : 'pointer',
+            fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, cursor: submitting ? 'default' : 'pointer',
             opacity: submitting ? 0.6 : 1, letterSpacing: '0.06em',
           }}
         >

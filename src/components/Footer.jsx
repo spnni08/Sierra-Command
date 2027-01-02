@@ -7,7 +7,7 @@ export default function Footer() {
   const modeLabel = dense ? 'ANSICHT: PROFESSIONELL' : 'ANSICHT: EINFACH';
 
   return (
-    <div className="sc-footer" style={{ display: 'flex', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>
+    <div className="sc-footer" style={{ display: 'flex', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>
       <div style={{ ...cell, color: 'var(--txt)' }}>{modeLabel}</div>
       <div style={cell}>Konto —</div>
       <div style={cell}>Schwebend —</div>

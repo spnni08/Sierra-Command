@@ -215,13 +215,13 @@ export default function Dashboard({ goAutoSettings, goLog }) {
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 16px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Datenquelle</div>
-        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Datenquelle</div>
+        <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <button onClick={() => setDashMode('live')} style={{ ...segBtn(!isBacktest), borderLeft: `1px solid ${!isBacktest ? 'var(--acc)' : 'var(--line2)'}` }}>LIVE / DEMO</button>
           <button onClick={() => setDashMode('backtest')} style={segBtn(isBacktest)}>BACKTEST</button>
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
+        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
           {isBacktest ? 'Letzter Backtest-Lauf, keine echten Positionen' : 'Zusammengeführt: MT5 + Kraken/Binance'}
         </div>
       </div>
@@ -229,16 +229,16 @@ export default function Dashboard({ goAutoSettings, goLog }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 1, background: 'var(--line)' }}>
         {kpis.slice(0, 3).map(k => (
           <div key={k.label} style={{ background: 'var(--panel)', padding: '14px 16px' }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{k.label}</div>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{k.label}</div>
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 26, marginTop: 6 }}>{k.val}</div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', marginTop: 3 }}>{k.sub}</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 3 }}>{k.sub}</div>
           </div>
         ))}
         {dense && (() => { const k = kpis[3]; return (
           <div style={{ background: 'var(--panel)', padding: '14px 16px' }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{k.label}</div>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{k.label}</div>
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 26, marginTop: 6, color: 'var(--acc)' }}>{k.val}</div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', marginTop: 3 }}>{k.sub}</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 3 }}>{k.sub}</div>
           </div>
         ); })()}
       </div>
@@ -246,17 +246,17 @@ export default function Dashboard({ goAutoSettings, goLog }) {
       <div className="sc-split" style={{ display: 'grid', gridTemplateColumns: dense ? '1fr 340px' : '1fr 300px', gap: 1, background: 'var(--line)', flex: '1 1 320px', minHeight: 320 }}>
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 260 }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)' }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{equityTitle}</div>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{equityTitle}</div>
           </div>
           <div style={{ flex: 1, minHeight: 180, background: 'var(--chart)' }}>
             {isBacktest ? (
-              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
+              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
                 Keine Kurve verfügbar — backtest_runs speichert nur Kennzahlen, keine Trade-für-Trade-Historie
               </div>
             ) : !closedQ.data ? null : liveEquity.curve.length > 0 ? (
               <PnlChart trades={liveEquity.curve} endAt={liveEquity.now} unit="$" />
             ) : (
-              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
+              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
                 Keine geschlossenen Trades in den letzten 90 Tagen
               </div>
             )}
@@ -264,38 +264,38 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         </div>
 
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL nach Quelle · aktueller Monat</div>
+          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL nach Quelle · aktueller Monat</div>
           {!monthPnlBySource ? (
-            <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)' }}>
+            <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
               {pnlCalendarQ.loading ? 'Lade Daten…' : 'Keine Daten für diesen Monat'}
             </div>
           ) : (() => {
             const maxAbs = Math.max(Math.abs(monthPnlBySource.mt5), Math.abs(monthPnlBySource.exch), 1);
             return (
           <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div style={{ width: 9, height: 9, background: 'var(--txt2)' }} />
               <div style={{ flex: 1, color: 'var(--txt2)' }}>MT5/OANDA · Forex/Indizes</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(monthPnlBySource.mt5)}</div>
             </div>
             <div style={{ height: 6, background: 'var(--panel3)' }}><div style={{ width: `${Math.abs(monthPnlBySource.mt5) / maxAbs * 100}%`, height: '100%', background: 'var(--txt2)' }} /></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div style={{ width: 9, height: 9, background: 'var(--acc)' }} />
               <div style={{ flex: 1, color: 'var(--txt2)' }}>Binance · Krypto</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(monthPnlBySource.exch)}</div>
             </div>
             <div style={{ height: 6, background: 'var(--panel3)' }}><div style={{ width: `${Math.abs(monthPnlBySource.exch) / maxAbs * 100}%`, height: '100%', background: 'var(--acc)' }} /></div>
-            <div style={{ display: 'flex', alignItems: 'center', paddingTop: 4, borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', paddingTop: 4, borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div style={{ flex: 1, color: 'var(--txt2)' }}>Gesamt</div><div style={{ fontWeight: 600 }}>{fmtUsd(monthPnlBySource.total)}</div>
             </div>
           </div>
             ); })()}
           <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Konto-Kennzahlen</div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>Keine Margin-/Konto-Datenquelle vorhanden</div>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Konto-Kennzahlen</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>Keine Margin-/Konto-Datenquelle vorhanden</div>
           </div>
           <button onClick={goAutoSettings} style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'transparent', border: 0, borderBottom: '1px solid var(--line)', padding: '11px 12px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--txt)', textAlign: 'left' }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 600 }}>Auto-Trade-Einstellungen</div>
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', marginTop: 2 }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Auto-Trade-Einstellungen</div>
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 2 }}>
                 {strategyStatsQ.data ? `${strategyStats.filter(s => s.active).length} von ${strategyStats.length} Strategien aktiv` : 'Lade Daten…'}
               </div>
             </div>
@@ -303,8 +303,8 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           </button>
           <button onClick={goLog} style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'transparent', border: 0, padding: '11px 12px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--txt)', textAlign: 'left' }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 600 }}>Log & PNL-Kalender</div>
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', marginTop: 2 }}>Volle Historie, offene Trades, Tagesergebnisse</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Log & PNL-Kalender</div>
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 2 }}>Volle Historie, offene Trades, Tagesergebnisse</div>
             </div>
             <div style={{ color: 'var(--acc)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14 }}>→</div>
           </button>
@@ -312,10 +312,10 @@ export default function Dashboard({ goAutoSettings, goLog }) {
       </div>
 
       <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-        <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Strategie-Statistik ({strategyStats.length})</div>
+        <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Strategie-Statistik ({strategyStats.length})</div>
         <StatusPanel loading={strategyStatsQ.loading} error={strategyStatsQ.error} onRetry={strategyStatsQ.reload} />
         {!strategyStatsQ.loading && !strategyStatsQ.error && (
-          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflow: 'auto', maxHeight: 220 }}>
+          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflow: 'auto', maxHeight: 220 }}>
             <StrategyStatsHeaderRow minWidth={480} />
             {strategyStats.map(s => (
               <StrategyStatsRow key={s.id} row={s} minWidth={480} />
@@ -326,10 +326,10 @@ export default function Dashboard({ goAutoSettings, goLog }) {
 
       {dense && (
         <div style={{ background: 'var(--panel)' }}>
-          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Letzte Abschlüsse</div>
+          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Letzte Abschlüsse</div>
           <StatusPanel loading={closedQ.loading} error={closedQ.error} onRetry={closedQ.reload} />
           {!closedQ.loading && !closedQ.error && (
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflowX: 'auto' }}>
               <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '4px 12px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 560 }}>
                 <div>ZEIT</div><div>SYMBOL</div><div>RICHTUNG</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>DAUER</div><div style={{ textAlign: 'right' }}>ERGEBNIS</div>
               </div>

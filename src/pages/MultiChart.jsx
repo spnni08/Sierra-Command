@@ -16,8 +16,8 @@ function ChartTile({ tile }) {
   return (
     <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)' }}>
-        <div style={{ fontWeight: 600, fontSize: 11, letterSpacing: '0.04em' }}>{tile.label}</div>
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '0 4px' }}>{tile.tf}</div>
+        <div style={{ fontWeight: 600, fontSize: 12, letterSpacing: '0.04em' }}>{tile.label}</div>
+        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '0 4px' }}>{tile.tf}</div>
       </div>
       <div style={{ flex: 1, minHeight: 0, background: 'var(--chart)' }}>
         <TradingViewWidget symbol={tile.sym} interval={tile.tf} />
@@ -44,8 +44,8 @@ export default function MultiChart() {
 
       {dense && (
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Bot-Aktivität</div>
-          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, lineHeight: 1.75, padding: '7px 9px', borderBottom: '1px solid var(--line)', color: 'var(--txt2)' }}>
+          <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Bot-Aktivität</div>
+          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, lineHeight: 1.75, padding: '7px 9px', borderBottom: '1px solid var(--line)', color: 'var(--txt2)' }}>
             {botActivity.map((a, i) => (
               <div key={i}>
                 <span style={{ color: 'var(--txt3)' }}>{a.time}</span>{' '}

@@ -51,7 +51,7 @@ function Shell() {
       style={{
         height: '100vh', minHeight: 600, display: 'grid', gridTemplateRows: '38px 30px 1fr 24px',
         background: 'var(--bg)', color: 'var(--txt)', fontFamily: "'IBM Plex Sans',system-ui,sans-serif",
-        fontSize: 12, overflow: 'hidden',
+        fontSize: 13, overflow: 'hidden',
       }}
     >
       <Header page={page} setPage={setPage} />

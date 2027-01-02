@@ -33,7 +33,7 @@ const toNumber = (text) => Number(text.trim().replace(',', '.'));
 // "10.000" means ten thousand here, unlike in the percent fields.
 const toAmount = (text) => toNumber(text.trim().replace(/\.(?=\d{3}(\D|$))/g, ''));
 
-const inputStyle = { width: '100%', minWidth: 0, boxSizing: 'border-box', background: 'var(--panel3)', border: '1px solid var(--line2)', color: 'var(--txt)', fontFamily: 'inherit', fontSize: 11, padding: '5px 6px' };
+const inputStyle = { width: '100%', minWidth: 0, boxSizing: 'border-box', background: 'var(--panel3)', border: '1px solid var(--line2)', color: 'var(--txt)', fontFamily: 'inherit', fontSize: 12, padding: '5px 6px' };
 
 function Field({ label, children }) {
   return (
@@ -45,13 +45,13 @@ function Field({ label, children }) {
 }
 
 function SectionTitle({ children }) {
-  return <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{children}</div>;
+  return <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{children}</div>;
 }
 
 function Metric({ label, children }) {
   return (
     <div style={{ background: 'var(--panel)', padding: '8px 9px' }}>
-      <div style={{ fontSize: 9, color: 'var(--txt2)', letterSpacing: '0.08em' }}>{label}</div>
+      <div style={{ fontSize: 11, color: 'var(--txt2)', letterSpacing: '0.08em' }}>{label}</div>
       <div style={{ fontFamily: MONO, fontSize: 16, marginTop: 2 }}>{children}</div>
     </div>
   );
@@ -59,7 +59,7 @@ function Metric({ label, children }) {
 
 function Notice({ strong, children }) {
   return (
-    <div style={{ padding: '9px', fontFamily: MONO, fontSize: 10, lineHeight: 1.5, color: strong ? 'var(--txt)' : 'var(--txt2)', background: strong ? 'var(--accsoft)' : 'var(--panel2)', borderBottom: '1px solid var(--line)' }}>{children}</div>
+    <div style={{ padding: '9px', fontFamily: MONO, fontSize: 12, lineHeight: 1.5, color: strong ? 'var(--txt)' : 'var(--txt2)', background: strong ? 'var(--accsoft)' : 'var(--panel2)', borderBottom: '1px solid var(--line)' }}>{children}</div>
   );
 }
 
@@ -105,7 +105,7 @@ function Result({ run }) {
         <Metric label="SHARPE">{num(m.sharpe)}</Metric>
         <Metric label="SORTINO">{num(m.sortino)}</Metric>
       </div>
-      <div style={{ fontFamily: MONO, fontSize: 10 }}>
+      <div style={{ fontFamily: MONO, fontSize: 12 }}>
         {facts.map(([label, value]) => (
           <div key={label} style={{ display: 'flex', gap: 8, padding: '4px 9px', borderBottom: '1px solid var(--line)' }}>
             <div style={{ flex: 1, color: 'var(--txt2)' }}>{label}</div><div>{value}</div>
@@ -117,14 +117,14 @@ function Result({ run }) {
       <div style={{ height: 150, flexShrink: 0, background: 'var(--chart)', borderBottom: '1px solid var(--line)' }}>
         {trades.length > 0
           ? <PnlChart trades={curve} start={options.capital} endAt={candles.at(-1)?.[0]} />
-          : <div style={{ padding: 12, fontFamily: MONO, fontSize: 10, color: 'var(--txt2)' }}>Keine Trades im Zeitraum.</div>}
+          : <div style={{ padding: 12, fontFamily: MONO, fontSize: 12, color: 'var(--txt2)' }}>Keine Trades im Zeitraum.</div>}
       </div>
 
       <SectionTitle>Backtest und Forward-Test</SectionTitle>
       <BacktestCompare run={run} />
 
       <SectionTitle>Nach Session</SectionTitle>
-      <div style={{ fontFamily: MONO, fontSize: 10 }}>
+      <div style={{ fontFamily: MONO, fontSize: 12 }}>
         {SESSIONS.map(([key, label]) => {
           const s = run.sessionBreakdown[key];
           return (
@@ -209,7 +209,7 @@ export default function BacktestPanel({ run, onRun }) {
       <SectionTitle>Backtest</SectionTitle>
       <form
         onSubmit={(e) => { e.preventDefault(); start(); }}
-        style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 9px', borderBottom: '1px solid var(--line)', fontFamily: MONO, fontSize: 10 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 9px', borderBottom: '1px solid var(--line)', fontFamily: MONO, fontSize: 12 }}
       >
         <div style={two}>
           <Field label="Strategie">
@@ -228,7 +228,7 @@ export default function BacktestPanel({ run, onRun }) {
           {periods.map((d) => (
             <button
               key={d} type="button" aria-pressed={days === d} onClick={() => set({ days: d })}
-              style={{ flex: 1, padding: '5px 0', fontFamily: 'inherit', fontSize: 10, cursor: 'pointer', border: '1px solid', borderColor: days === d ? 'var(--acc)' : 'var(--line2)', background: days === d ? 'var(--acc)' : 'transparent', color: days === d ? '#fff' : 'var(--txt2)' }}
+              style={{ flex: 1, padding: '5px 0', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer', border: '1px solid', borderColor: days === d ? 'var(--acc)' : 'var(--line2)', background: days === d ? 'var(--acc)' : 'transparent', color: days === d ? '#fff' : 'var(--txt2)' }}
             >
               {d === 365 ? '1 Jahr' : `${d} Tage`}
             </button>
@@ -244,7 +244,7 @@ export default function BacktestPanel({ run, onRun }) {
         </div>
         <button
           type="submit" disabled={busy || !strategy}
-          style={{ fontFamily: 'inherit', fontSize: 11, padding: '8px 10px', letterSpacing: '0.06em', background: 'var(--acc)', border: 0, color: '#fff', cursor: busy || !strategy ? 'not-allowed' : 'pointer', opacity: busy || !strategy ? 0.5 : 1 }}
+          style={{ fontFamily: 'inherit', fontSize: 12, padding: '8px 10px', letterSpacing: '0.06em', background: 'var(--acc)', border: 0, color: '#fff', cursor: busy || !strategy ? 'not-allowed' : 'pointer', opacity: busy || !strategy ? 0.5 : 1 }}
         >
           {busy ? 'LÄUFT…' : 'BACKTEST STARTEN'}
         </button>

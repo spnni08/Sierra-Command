@@ -25,7 +25,7 @@ function Cell({ stats, divider }) {
     <div style={{ ...rule, padding: '6px 8px', textAlign: 'right', borderLeft: divider ? '1px solid var(--line2)' : 'none' }}>
       <div style={{ color: empty ? 'var(--txt3)' : 'var(--txt)' }}>{empty ? '–' : fmtR(stats.pnlTotalR)}</div>
       {!empty && (
-        <div style={{ fontSize: 9, color: 'var(--txt3)', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 11, color: 'var(--txt3)', whiteSpace: 'nowrap' }}>
           {fmtInt(stats.tradeCount)} Tr. · {fmtPct(stats.winRate)}
         </div>
       )}
@@ -44,12 +44,12 @@ export default function SessionOverview({ rows, onOpenDetail }) {
   return (
     <div style={{ background: 'var(--panel)', flex: '1 0 auto' }}>
       <div style={{ padding: '11px 12px 8px' }}>
-        <div style={{ fontSize: 12, fontWeight: 700 }}>Nach Session</div>
-        <div style={{ fontSize: 10, color: 'var(--txt3)', marginTop: 2 }}>
+        <div style={{ fontSize: 13, fontWeight: 700 }}>Nach Session</div>
+        <div style={{ fontSize: 12, color: 'var(--txt3)', marginTop: 2 }}>
           Ergebnis in R, darunter Trades und Trefferquote. Es zählt die Einstiegszeit.
         </div>
       </div>
-      <div style={{ overflowX: 'auto', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+      <div style={{ overflowX: 'auto', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `minmax(120px, 1.3fr) repeat(${columns.length}, minmax(92px, 1fr))`, minWidth: 'max-content' }}>
           <div style={{ ...stickyCell, ...rule, color: 'var(--txt3)', alignSelf: 'stretch' }}>STRATEGIE</div>
           {columns.map((c) => (

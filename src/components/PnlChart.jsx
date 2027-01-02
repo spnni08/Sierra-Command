@@ -114,7 +114,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
           width={w} height={h} role="img"
           aria-label={`Verlauf über ${points.length} Trades, Endstand ${fmtTotal(last.total)}`}
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}
-          style={{ display: 'block', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, touchAction: 'pan-y' }}
+          style={{ display: 'block', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, touchAction: 'pan-y' }}
         >
           <rect width={w} height={h} fill="transparent" />
           {ticks.map((t, i) => (
@@ -139,7 +139,7 @@ export default function PnlChart({ trades, start = 0, endAt, unit = '' }) {
           )}
         </svg>
         {active && (
-          <div style={{ position: 'absolute', left: tipLeft, top: 6, width: 146, pointerEvents: 'none', background: 'var(--panel2)', border: '1px solid var(--line2)', padding: '5px 8px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, lineHeight: 1.6, color: 'var(--txt2)' }}>
+          <div style={{ position: 'absolute', left: tipLeft, top: 6, width: 146, pointerEvents: 'none', background: 'var(--panel2)', border: '1px solid var(--line2)', padding: '5px 8px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, lineHeight: 1.6, color: 'var(--txt2)' }}>
             <div>{byTime ? fullFmt.format(active.x) : `Trade ${active.x}`}</div>
             <div>Trade <span style={{ color: 'var(--txt)' }}>{Number.isFinite(active.pnl) ? sign(active.pnl) + num(active.pnl, 2) + suffix : '–'}</span></div>
             <div>Stand <span style={{ color: 'var(--txt)', fontWeight: 600 }}>{fmtTotal(active.total)}</span></div>

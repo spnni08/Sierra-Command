@@ -26,9 +26,9 @@ export default class ErrorBoundary extends Component {
   render() {
     if (this.state.error) {
       return (
-        <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--acc)' }}>
+        <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--acc)' }}>
           <div>{this.props.message || 'Dieser Bereich konnte nicht dargestellt werden — unerwartete oder unvollständige Daten.'}</div>
-          <button onClick={this.handleRetry} style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt)', fontFamily: 'inherit', fontSize: 10, padding: '3px 9px', cursor: 'pointer' }}>
+          <button onClick={this.handleRetry} style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt)', fontFamily: 'inherit', fontSize: 12, padding: '3px 9px', cursor: 'pointer' }}>
             ERNEUT VERSUCHEN
           </button>
         </div>

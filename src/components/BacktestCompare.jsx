@@ -40,7 +40,7 @@ export default function BacktestCompare({ run }) {
 
   if (!comparable) {
     return (
-      <div style={{ padding: '8px 9px', fontSize: 10, color: 'var(--txt2)' }}>
+      <div style={{ padding: '8px 9px', fontSize: 12, color: 'var(--txt2)' }}>
         {FORWARD_SYMBOLS.includes(symbol)
           ? 'Kein Vergleich möglich: Der Forward-Test läuft erst seit dem 02.01.2027.'
           : 'Kein Vergleich möglich: Den Forward-Test gibt es nur für BTC, ETH und SOL.'}
@@ -67,7 +67,7 @@ export default function BacktestCompare({ run }) {
   const grid = { display: 'grid', gridTemplateColumns: '1fr repeat(3, 76px)', gap: 4, padding: '4px 9px', borderBottom: '1px solid var(--line)' };
 
   return (
-    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
       <StatusPanel loading={forwardQ.loading} error={forwardQ.error} onRetry={forwardQ.reload} />
       {!forwardQ.loading && !forwardQ.error && (
         <>

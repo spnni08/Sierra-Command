@@ -68,8 +68,8 @@ input { font: inherit; }
   .sc-trade-head { display: none !important; }
   .sc-trade-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px 10px !important; min-width: 0 !important; padding: 9px 12px !important; }
   .sc-trade-row > * { text-align: left !important; overflow-wrap: anywhere; }
-  .sc-trade-row > [data-label]::before { content: attr(data-label); display: block; font-size: 9px; color: var(--txt3); }
-  .sc-trade-row > .sc-trade-pnl { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 12px; }
+  .sc-trade-row > [data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--txt3); }
+  .sc-trade-row > .sc-trade-pnl { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 13px; }
   .sc-cal-nav { min-height: 34px; min-width: 38px; }
 }
 
