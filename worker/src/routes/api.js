@@ -12,6 +12,7 @@ import { signSettingsSession, signAppSession, hashPassword } from '../auth.js';
 import { berlinDayRangeUtc, berlinMonthRangeUtc, berlinDateParts, berlinDayOfMonth, isValidDateStr } from '../lib/berlinDay.js';
 import { SESSION_KEYS } from '../lib/sessions.js';
 import { isRegisteredStrategy } from '../strategies/index.js';
+import { getRiskSettings } from '../risk/riskEngine.js';
 
 export async function handleApiRoute(request, url, env) {
   const path = url.pathname.replace(/^\/api/, '');
@@ -68,6 +69,11 @@ export async function handleApiRoute(request, url, env) {
   // account data.
   if (path === '/credentials' && request.method === 'GET') {
     return getCredentials(env);
+  }
+
+  // Read-only: the global limits the risk engine enforces (Auto-Trade header).
+  if (path === '/risk-settings' && request.method === 'GET') {
+    return Response.json({ data: await getRiskSettings(env) });
   }
 
   const settingsMatch = path.match(/^\/strategy-settings\/([^/]+)$/);

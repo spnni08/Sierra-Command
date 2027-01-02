@@ -16,7 +16,7 @@ export function createFakeD1(overrides = {}) {
   const defaultAppSettings = [
     { key: 'auto_trading_enabled', value: 'true' },
     { key: 'max_open_positions', value: '5' },
-    { key: 'daily_loss_limit_usd', value: '500' },
+    { key: 'daily_loss_limit_pct', value: '2.5' },
     { key: 'trading_hours_start_utc', value: '0' },
     { key: 'trading_hours_end_utc', value: '24' }, // tests run at arbitrary times — open by default
   ];
@@ -149,22 +149,31 @@ export function createFakeD1(overrides = {}) {
     }
     const cols = sql.match(/^\s*SELECT (.+?) FROM (\w+)(?:\s+WHERE (.+?))?\s*(?:LIMIT\s+\d+)?\s*$/is);
     if (cols) {
-      const [, colList, table, whereSql] = cols;
+      const [, , table, whereSql] = cols;
       const rows = whereSql ? applyConditions(tables[table] ?? [], parseConditions(whereSql), args) : tables[table] ?? [];
       if (rows.length === 0 && /^\s*SELECT 1 /i.test(sql)) return null; // existence probe, no match
       const row = rows[0];
       if (!row && !/^\s*SELECT 1 /i.test(sql)) return null;
       if (/^\s*SELECT 1 /i.test(sql)) return row ? { 1: 1 } : null;
-      if (/COALESCE\(SUM\(pnl\), 0\) AS total/i.test(colList)) {
-        const total = rows.reduce((sum, r) => sum + (Number(r.pnl) || 0), 0);
-        return { total };
-      }
       return row;
     }
     throw new Error(`fakeD1: cannot parse single-row SELECT: ${sql}`);
   }
 
+  // riskEngine.getRealizedPctToday: closed trades of a day joined to their
+  // strategy's risk_per_trade_pct via signals.
+  function selectClosedTradesWithRisk([startUtc, endUtc]) {
+    return tables.trades
+      .filter((t) => t.status === 'closed' && t.closed_at >= startUtc && t.closed_at < endUtc)
+      .map((t) => {
+        const signal = tables.signals.find((s) => s.id === t.signal_id);
+        const settings = tables.strategy_settings.find((s) => s.strategy_id === signal?.strategy_id);
+        return { ...t, pos_key: t.position_group_id ?? t.id, risk_per_trade_pct: settings?.risk_per_trade_pct ?? null };
+      });
+  }
+
   function selectAll(sql, args) {
+    if (/FROM trades t\s+LEFT JOIN signals s/is.test(sql)) return { results: selectClosedTradesWithRisk(args) };
     const m = sql.match(/^\s*SELECT (.+?) FROM (\w+)(?:\s+WHERE (.+?))?\s*$/is);
     if (!m) throw new Error(`fakeD1: cannot parse SELECT ... (.all()): ${sql}`);
     const [, colList, table, whereSql] = m;

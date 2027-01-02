@@ -15,8 +15,9 @@
 //   3. Max open positions (app_settings.max_open_positions) — a base trade
 //      and its paired "(SL)" trade count as ONE position via
 //      trades.position_group_id (see countOpenPositions below)
-//   4. Daily loss limit (app_settings.daily_loss_limit_usd) — realized PnL
-//      for the current Europe/Berlin calendar day
+//   4. Daily loss limit (app_settings.daily_loss_limit_pct) — realized result
+//      in percent for the current Europe/Berlin calendar day, see
+//      getRealizedPctToday below
 //   5. Trading hours (app_settings.trading_hours_start_utc/_end_utc)
 //   6. Per-strategy session filter (strategy_settings.session_filter, via
 //      lib/sessions.js's sessionOf() — the same session definition used
@@ -47,16 +48,60 @@ export async function countOpenPositions(env) {
   return new Set(results.map((r) => r.pos_key)).size;
 }
 
-export async function getRealizedPnlToday(env) {
+const DEFAULT_RISK_PER_TRADE_PCT = 1; // strategy_settings.risk_per_trade_pct's schema default
+
+// One closed trade's result in percent: R multiple (realized price move /
+// stop distance) times the strategy's own "Risiko pro Trade" — a full stop
+// at 1 % risk is -1 %. There is no account balance anywhere in the schema,
+// so this is the only percentage that needs no invented base; it does NOT
+// depend on volume, and assumes each trade risked its configured percentage.
+// Without a usable stop, R can't be computed: a loss then counts as one full
+// stop (cautious — this is a safety limit), anything else as 0.
+export function tradeResultPct({ direction, entry, sl, volume, pnl, risk_per_trade_pct }) {
+  const risk = Number(risk_per_trade_pct ?? DEFAULT_RISK_PER_TRADE_PCT);
+  const result = Number(pnl ?? 0);
+  const stopDistance = sl == null ? 0 : direction === 'long' ? entry - sl : sl - entry;
+  if (stopDistance > 0 && volume > 0) return (result / volume / stopDistance) * risk;
+  return result < 0 ? -risk : 0;
+}
+
+// Sum over today's closed positions. A base trade and its paired "(SL)"
+// trade are ONE position here too (same rule as countOpenPositions), so the
+// legs are averaged rather than counted twice.
+export async function getRealizedPctToday(env) {
   const today = berlinDateParts();
   const dateStr = `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`;
   const { startUtc, endUtc } = berlinDayRangeUtc(dateStr);
-  const row = await env.DB.prepare(
-    `SELECT COALESCE(SUM(pnl), 0) AS total FROM trades WHERE status = 'closed' AND closed_at >= ? AND closed_at < ?`
+  const { results } = await env.DB.prepare(
+    `SELECT COALESCE(t.position_group_id, t.id) AS pos_key, t.direction, t.entry, t.sl, t.volume, t.pnl, ss.risk_per_trade_pct
+     FROM trades t
+     LEFT JOIN signals s ON s.id = t.signal_id
+     LEFT JOIN strategy_settings ss ON ss.strategy_id = s.strategy_id
+     WHERE t.status = 'closed' AND t.closed_at >= ? AND t.closed_at < ?`
   )
     .bind(startUtc, endUtc)
-    .first();
-  return Number(row?.total ?? 0);
+    .all();
+
+  const positions = new Map();
+  for (const row of results) {
+    const legs = positions.get(row.pos_key) ?? [];
+    legs.push(tradeResultPct(row));
+    positions.set(row.pos_key, legs);
+  }
+  let total = 0;
+  for (const legs of positions.values()) total += legs.reduce((a, b) => a + b, 0) / legs.length;
+  return total;
+}
+
+// The global limits exactly as checkRiskRules enforces them — also served by
+// GET /api/risk-settings, so the UI can't drift from the enforced values.
+export async function getRiskSettings(env) {
+  return {
+    maxOpenPositions: Number(await getAppSetting(env, 'max_open_positions', '5')),
+    dailyLossLimitPct: Number(await getAppSetting(env, 'daily_loss_limit_pct', '2.5')),
+    tradingHoursStartUtc: Number(await getAppSetting(env, 'trading_hours_start_utc', '6')),
+    tradingHoursEndUtc: Number(await getAppSetting(env, 'trading_hours_end_utc', '22')),
+  };
 }
 
 function currentUtcHour() {
@@ -90,7 +135,13 @@ export async function checkRiskRules(env, { strategyActive }) {
     return { ok: false, reason: 'strategy_inactive' };
   }
 
-  const maxOpenPositions = Number(await getAppSetting(env, 'max_open_positions', '5'));
+  const {
+    maxOpenPositions,
+    dailyLossLimitPct,
+    tradingHoursStartUtc: startHour,
+    tradingHoursEndUtc: endHour,
+  } = await getRiskSettings(env);
+
   if (Number.isFinite(maxOpenPositions)) {
     const openPositions = await countOpenPositions(env);
     if (openPositions >= maxOpenPositions) {
@@ -98,16 +149,14 @@ export async function checkRiskRules(env, { strategyActive }) {
     }
   }
 
-  const dailyLossLimit = Number(await getAppSetting(env, 'daily_loss_limit_usd', '500'));
-  if (Number.isFinite(dailyLossLimit) && dailyLossLimit > 0) {
-    const realizedPnlToday = await getRealizedPnlToday(env);
-    if (realizedPnlToday <= -dailyLossLimit) {
-      return { ok: false, reason: 'daily_loss_limit', detail: { realizedPnlToday, dailyLossLimit } };
+  if (Number.isFinite(dailyLossLimitPct) && dailyLossLimitPct > 0) {
+    const realizedPctToday = await getRealizedPctToday(env);
+    // Epsilon: R multiples are float divisions, a sum of exactly -limit must block.
+    if (realizedPctToday <= -dailyLossLimitPct + 1e-9) {
+      return { ok: false, reason: 'daily_loss_limit', detail: { realizedPctToday, dailyLossLimitPct } };
     }
   }
 
-  const startHour = Number(await getAppSetting(env, 'trading_hours_start_utc', '6'));
-  const endHour = Number(await getAppSetting(env, 'trading_hours_end_utc', '22'));
   if (Number.isFinite(startHour) && Number.isFinite(endHour)) {
     const hour = currentUtcHour();
     if (!isWithinTradingHours(hour, startHour, endHour)) {
@@ -149,7 +198,7 @@ export function describeRiskRejection(result) {
     case 'max_open_positions':
       return `Max. gleichzeitige Positionen erreicht (${result.detail.openPositions}/${result.detail.maxOpenPositions})`;
     case 'daily_loss_limit':
-      return `Tages-Verlustlimit erreicht (realisiert ${result.detail.realizedPnlToday.toFixed(2)} von -${result.detail.dailyLossLimit})`;
+      return `Tages-Verlustlimit erreicht (realisiert ${result.detail.realizedPctToday.toFixed(2)} % von -${result.detail.dailyLossLimitPct} %)`;
     case 'trading_hours':
       return `Außerhalb der Handelszeiten (${result.detail.hour}:00 UTC, Fenster ${result.detail.startHour}-${result.detail.endHour} UTC)`;
     case 'session_filter':
