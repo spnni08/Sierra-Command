@@ -4,7 +4,7 @@
 // columns alone. Bearer-gated automatically (not in auth.js's
 // PUBLIC_PREFIXES), same as /backtest.
 import { berlinRangeUtc, isValidDateStr } from '../lib/berlinDay.js';
-import { computeStrategyStatsRow, groupStrategyStats, normalizeSymbol, sessionGroupLabel } from '../stats/computeStats.js';
+import { baseStrategyId, computeStrategyStatsRow, groupStrategyStats, mergeVariants, normalizeSymbol, realizedR, sessionGroupLabel } from '../stats/computeStats.js';
 import { sessionOf } from '../lib/sessions.js';
 import { isRegisteredStrategy } from '../strategies/index.js';
 
@@ -83,6 +83,39 @@ function sessionSummary(trades) {
   };
 }
 
+// Everything the strategy rows don't show on their own: a total that counts
+// the normal and "(SL)" trade of one signal once, and the closed trades that
+// belong to no current strategy, grouped by their former strategy. Together
+// with `withoutResult` the counts add up to all closed trades in the filter.
+function summarize(trades, strategies, allStrategies, withoutResult) {
+  const current = new Set(strategies.map((s) => s.id));
+  const names = new Map(allStrategies.map((s) => [s.id, s.name]));
+  const slim = (list) => {
+    const { tradeCount: ideaCount, winRate, pnlTotalR, pnlTotalUsd, expectancyR, lastTradeAt } = computeStrategyStatsRow(mergeVariants(list));
+    return {
+      tradeCount: list.length, ideaCount, winRate, pnlTotalR, pnlTotalUsd, expectancyR, lastTradeAt,
+      withoutCosts: list.filter((t) => t.costs === null).length,
+    };
+  };
+
+  const shown = trades.filter((t) => current.has(t.strategyId));
+  const former = new Map();
+  for (const t of trades) {
+    if (current.has(t.strategyId)) continue;
+    const id = baseStrategyId(t.strategyId);
+    if (!former.has(id)) former.set(id, []);
+    former.get(id).push(t);
+  }
+  return {
+    total: slim(shown),
+    former: [...former.entries()]
+      .map(([id, list]) => ({ strategyId: id, name: id === null ? null : names.get(id) ?? names.get(list[0].strategyId) ?? id, ...slim(list) }))
+      .sort((a, b) => b.tradeCount - a.tradeCount),
+    withoutResult,
+    closedCount: trades.length + withoutResult,
+  };
+}
+
 async function strategiesRoute(url, env) {
   const source = url.searchParams.get('source');
   if (source !== 'backtest' && source !== 'demo' && source !== 'live') {
@@ -109,20 +142,22 @@ async function strategiesRoute(url, env) {
     const strategies = allStrategies.filter((s) => isRegisteredStrategy(s.id));
 
     let tradeRows;
+    let withoutResult = 0;
     let openCounts = new Map();
     if (source === 'backtest') {
       tradeRows = await fetchBacktestTrades(env, { symbol, ...range });
     } else {
       const sources = SOURCE_GROUPS[source];
-      tradeRows = await fetchLiveTrades(env, { sources, symbol, ...range });
+      const closed = await fetchLiveTrades(env, { sources, symbol, ...range });
+      tradeRows = closed.filter((t) => t.pnl != null);
+      withoutResult = closed.length - tradeRows.length;
       openCounts = await fetchOpenCounts(env, { sources, symbol });
     }
 
     const byStrategy = new Map();
     for (const row of tradeRows) {
-      // Unattributed trades (no signal_id, or an orphaned signal — see
-      // routes/api.js's getTrades comment on the same LEFT JOIN) can't be
-      // credited to any strategy; excluded rather than guessed.
+      // No signal_id or an orphaned signal: belongs to no strategy row, but
+      // is still counted in summarize() below.
       if (!row.strategyId) continue;
       const list = byStrategy.get(row.strategyId);
       if (list) list.push(row);
@@ -148,7 +183,8 @@ async function strategiesRoute(url, env) {
       };
     });
 
-    return Response.json({ data: { rows, generatedAt: nowSql() } });
+    const summary = summarize(tradeRows, strategies, allStrategies, withoutResult);
+    return Response.json({ data: { rows, summary, generatedAt: nowSql() } });
   } catch (err) {
     return Response.json({ error: 'db_error', message: err.message }, { status: 500 });
   }
@@ -228,7 +264,7 @@ async function strategyDetailRoute(url, env, strategyId) {
       trades = await fetchBacktestTrades(env, { strategyId, ...range });
     } else {
       const sources = SOURCE_GROUPS[source];
-      trades = await fetchLiveTrades(env, { sources, strategyId, ...range });
+      trades = (await fetchLiveTrades(env, { sources, strategyId, ...range })).filter((t) => t.pnl != null);
       const openCounts = await fetchOpenCounts(env, { sources, strategyId });
       openCount = openCounts.get(strategyId) ?? 0;
     }
@@ -278,7 +314,7 @@ async function strategyDetailRoute(url, env, strategyId) {
       tp: t.tp,
       exit: t.exit,
       pnl: t.pnl,
-      realizedR: t.sl != null && t.entry !== t.sl && t.diff != null ? t.diff / Math.abs(t.entry - t.sl) : null,
+      realizedR: realizedR(t),
       reason: t.reason,
       openedAt: t.openedAt,
       closedAt: t.closedAt,
@@ -371,15 +407,11 @@ async function fetchBacktestTrades(env, { symbol, fromUtc, toUtc, strategyId }) 
   }));
 }
 
-// Same JOIN shape as routes/api.js's getTrades. `trades` has no fill-price
-// column (only pnl) — but pnlFor() (checkOpenTrades.js/execution-engine.js)
-// has no fee/spread deduction, so diff = pnl/volume recovers the exact same
-// signed price distance backtest_trades' exit_price gives directly, with no
-// estimation.
+// Same JOIN shape as routes/api.js's getTrades. Includes closed trades without
+// a pnl; the callers decide what to do with them.
 async function fetchLiveTrades(env, { sources, symbol, fromUtc, toUtc, strategyId }) {
   const clauses = [
     `t.status = 'closed'`,
-    `t.pnl IS NOT NULL`,
     `t.source IN (${sources.map(() => '?').join(',')})`,
   ];
   const params = [...sources];
@@ -401,21 +433,18 @@ async function fetchLiveTrades(env, { sources, symbol, fromUtc, toUtc, strategyI
   }
 
   const sql = `SELECT t.id, s.strategy_id, t.symbol, t.timeframe, t.direction, t.entry, t.sl, t.tp,
-                      t.pnl, t.volume, t.opened_at, t.closed_at
+                      t.pnl, t.volume, t.exit_price, t.costs, t.position_group_id, t.opened_at, t.closed_at
     FROM trades t
     LEFT JOIN signals s ON s.id = t.signal_id
     WHERE ${clauses.join(' AND ')}`;
   const { results } = await env.DB.prepare(sql).bind(...params).all();
 
   return results.map((r) => {
-    const diff = r.volume ? r.pnl / r.volume : null;
-    // Exact, not estimated: pnlFor() (checkOpenTrades.js/execution-engine.js)
-    // has no fee/spread deduction, so entry ± diff recovers the real fill
-    // price exactly — same reasoning as `diff` itself, see this file's top
-    // comment. `reason` (sl/tp/manual) has no equivalent here: `trades` has
-    // no close-reason column at all (only status), so it's never guessed —
-    // stays null/'unbekannt', unlike backtest_trades' stored `reason`.
-    const exit = diff == null ? null : r.direction === 'long' ? r.entry + diff : r.entry - diff;
+    const diff = r.volume && r.pnl != null ? r.pnl / r.volume : null;
+    // Trades closed before exit_price was stored have a pnl without costs, so
+    // entry ± diff is exactly their fill price. `reason` (sl/tp/manual) is not
+    // stored in `trades` at all and stays null, never guessed.
+    const exit = r.exit_price ?? (diff == null ? null : r.direction === 'long' ? r.entry + diff : r.entry - diff);
     return {
       id: r.id,
       strategyId: r.strategy_id,
@@ -430,6 +459,8 @@ async function fetchLiveTrades(env, { sources, symbol, fromUtc, toUtc, strategyI
       reason: null,
       openedAt: r.opened_at,
       closedAt: r.closed_at,
+      positionGroupId: r.position_group_id,
+      costs: r.costs ?? null,
       diff,
     };
   });

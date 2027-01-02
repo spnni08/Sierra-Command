@@ -219,7 +219,14 @@ export default function AutoTrade() {
         ))}
       </div>
 
-      <div style={{ padding: '6px 16px', background: 'var(--panel)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Pro Strategie ({strategies.length})</div>
+      <div style={{ padding: '6px 16px', background: 'var(--panel)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>
+        Pro Strategie ({strategies.length})
+        {risk?.demoAccountUsd && (
+          <div style={{ marginTop: 4, fontSize: 11, letterSpacing: 0, textTransform: 'none', color: 'var(--txt2)' }}>
+            „Risiko pro Trade“ bestimmt die Positionsgröße, gerechnet auf ein festes Demo-Konto von {risk.demoAccountUsd.toLocaleString('de-DE')} $. Öffnen normale und SL-Variante zusammen, teilen sie sich das Risiko.
+          </div>
+        )}
+      </div>
 
       <div style={{ overflow: 'auto', minHeight: 0 }}>
         <StatusPanel loading={loading} error={error} onRetry={reload} />

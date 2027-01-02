@@ -95,6 +95,11 @@ CREATE TABLE IF NOT EXISTS trades (
   -- setting later can't rewrite the daily loss (riskEngine.js). NULL for
   -- trades opened before this column existed or without a strategy.
   risk_per_trade_pct REAL,
+  -- Both set when the trade closes (simulation/tradeCosts.js). With `costs`
+  -- set, `pnl` is after fees and spread. NULL for trades closed before these
+  -- columns existed: their pnl is the plain price move.
+  exit_price REAL,
+  costs REAL,
   opened_at TEXT NOT NULL DEFAULT (datetime('now')),
   closed_at TEXT
 );
@@ -224,7 +229,10 @@ INSERT OR IGNORE INTO app_settings (key, value) VALUES
   -- around the clock); results are compared per session afterwards. Live
   -- rows from the former 6-22 default are moved by worker-deploy.yml.
   ('trading_hours_start_utc', '0'),
-  ('trading_hours_end_utc', '24');
+  ('trading_hours_end_utc', '24'),
+  -- Fixed demo account in USD that "Risiko pro Trade" refers to, see
+  -- risk/positionSize.js. Not a real balance.
+  ('demo_account_usd', '10000');
 
 CREATE TABLE IF NOT EXISTS strategy_settings (
   strategy_id TEXT PRIMARY KEY REFERENCES strategies(id),

@@ -13,6 +13,7 @@
 // is never applied to bars from before the move.
 import { fetchCandlesSince, marketSymbol } from '../market/exchangeCandles.js';
 import { fetchForexCandlesSince } from '../market/forexCandles.js';
+import { closeResult } from '../simulation/tradeCosts.js';
 import { halfSpreadPrice, resolveOandaCostSymbol } from '../simulation/oanda-costs.js';
 
 const CHECKED_SOURCES = ['binance_testnet', 'binance_live', 'oanda_demo_simulated'];
@@ -45,11 +46,6 @@ export function fromSql(sql) {
 
 function makeId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-export function pnlFor(direction, entry, exit, volume) {
-  const diff = direction === 'long' ? exit - entry : entry - exit;
-  return diff * volume;
 }
 
 /**
@@ -139,21 +135,21 @@ export async function checkOpenTrades(env, now = Date.now(), { forceForex = fals
         continue;
       }
 
-      const pnl = pnlFor(trade.direction, trade.entry, hit.fillPrice, trade.volume);
+      const { pnl, costs } = closeResult(trade, hit.fillPrice);
       const closedAt = toSql(hit.candle.timestamp + barMs);
-      await env.DB.prepare(`UPDATE trades SET status = 'closed', pnl = ?, closed_at = ? WHERE id = ? AND status = 'open'`)
-        .bind(pnl, closedAt, trade.id)
+      await env.DB.prepare(`UPDATE trades SET status = 'closed', pnl = ?, exit_price = ?, costs = ?, closed_at = ? WHERE id = ? AND status = 'open'`)
+        .bind(pnl, hit.fillPrice, costs, closedAt, trade.id)
         .run();
 
       const reasonLabel = hit.reason === 'tp' ? 'TP' : hit.reason === 'trailing_stop' ? 'Trailing-SL' : 'SL';
       await logActivity(
         env,
         forex ? 'oanda' : 'binance',
-        `Auto-close ${trade.symbol} ${trade.direction.toUpperCase()} ${trade.id}: ${reasonLabel} hit @ ${hit.fillPrice} (pnl ${pnl.toFixed(4)})`,
+        `Auto-close ${trade.symbol} ${trade.direction.toUpperCase()} ${trade.id}: ${reasonLabel} hit @ ${hit.fillPrice} (pnl ${pnl.toFixed(4)}, Kosten ${costs.toFixed(4)})`,
         trade.id,
         closedAt
       );
-      closed.push({ id: trade.id, symbol: trade.symbol, reason: hit.reason, fillPrice: hit.fillPrice, pnl, closedAt });
+      closed.push({ id: trade.id, symbol: trade.symbol, reason: hit.reason, fillPrice: hit.fillPrice, pnl, costs, closedAt });
     }
   }
 
