@@ -9,7 +9,7 @@ account from WAVESCOUT (so D1's daily quota isn't shared).
 
 ## Endpoints (GET-only, no order execution yet)
 
-- `GET /health` — service status check
+- `GET /health` — service status check; `forward_tests` is watched every 30 min by `.github/workflows/forward-alarm.yml`, which opens a GitHub issue when they stand still
 - `GET /binance/candles?symbol=BTCUSDT&interval=1h&limit=100` — Binance
   Futures Testnet OHLC candles (`/fapi/v1/klines`)
 - `GET /binance/account-status` — signed Futures Testnet account summary
