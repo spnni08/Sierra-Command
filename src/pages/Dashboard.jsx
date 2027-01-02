@@ -269,7 +269,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
                 Keine Kurve verfügbar — backtest_runs speichert nur Kennzahlen, keine Trade-für-Trade-Historie
               </div>
             ) : !closedQ.data ? null : liveEquity.curve.length > 0 ? (
-              <PnlChart trades={liveEquity.curve} endAt={liveEquity.now} unit="€" />
+              <PnlChart trades={liveEquity.curve} endAt={liveEquity.now} unit="$" />
             ) : (
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
                 Keine geschlossenen Trades in den letzten 90 Tagen
