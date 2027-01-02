@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import TradingViewWidget from '../components/TradingViewWidget';
-import { STRATEGY_SUGGESTIONS, SIGNAL_FACTORS, MULTI_CHART_TILES } from '../data/mockData';
+import NotAvailable from '../components/NotAvailable';
+import PnlChart from '../components/PnlChart';
+import { MARKETS } from '../data/markets';
 import { fetchBacktestRuns, fetchStrategies, fetchStrategyLogicVersions, fetchTrades, runBacktest } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
@@ -198,33 +200,14 @@ function fmtCrv(trades) {
   return (avgWin / avgLoss).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Minimal real equity curve (no mock data generator) — cumulative PnL over
-// the run's own trades, same startingEquity convention as metrics.js.
-function EquityCurve({ trades, startingEquity = 10000 }) {
-  const points = trades.reduce(
-    (acc, t) => [...acc, acc[acc.length - 1] + (Number.isFinite(t.pnl) ? t.pnl : 0)],
-    [startingEquity]
-  );
-  const min = Math.min(...points), max = Math.max(...points);
-  const pad = (max - min) * 0.1 || 1;
-  const lo = min - pad, hi = max + pad;
-  const w = 100, h = 100;
-  const path = points
-    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i / (points.length - 1)) * w} ${h - ((v - lo) / (hi - lo)) * h}`)
-    .join(' ');
-  const up = points[points.length - 1] >= points[0];
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%' }}>
-      <path d={path} fill="none" stroke={up ? 'var(--pos, #16a34a)' : 'var(--acc)'} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
+// The run's trades carry no exit time (only a candle index), so the curve's x
+// axis counts trades. Same starting equity as the worker's metrics.js.
+const BACKTEST_START_EQUITY = 10000;
 
 export default function ProTerminal() {
   const { dense } = useApp();
   const [activeSym, setActiveSym] = useState('BTCUSD');
   const [activeTf, setActiveTf] = useState('M15');
-  const activeTile = MULTI_CHART_TILES.find(t => t.sym === activeSym) || MULTI_CHART_TILES[0];
 
   const loadOpenTrades = useCallback(() => fetchTrades('open'), []);
   // Polled (not fetch-once) so a trade opened/closed elsewhere shows up here
@@ -290,6 +273,10 @@ export default function ProTerminal() {
   }, [effectiveStrategyId, effectiveBtSymbol]);
 
   const manualRun = btResult?.data ?? null;
+  const backtestCurve = useMemo(
+    () => (manualRun?.trades ?? []).map((t) => ({ at: null, pnl: t.pnl })),
+    [manualRun]
+  );
   // The metrics panel prefers a just-run result over the last stored run so
   // the UI reflects what the user actually triggered; falls back to the
   // latest persisted backtest_runs row when nothing's been run this session.
@@ -318,22 +305,14 @@ export default function ProTerminal() {
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', gap: 0, fontFamily: "'IBM Plex Mono',monospace" }}>
-              {MULTI_CHART_TILES.map(t => (
+              {MARKETS.map(t => (
                 <button key={t.sym} onClick={() => setActiveSym(t.sym)} style={symBtnStyle(t.sym === activeSym)}>{t.label}</button>
               ))}
             </div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 15 }}>{activeTile.price}</div>
             <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
             <div style={{ display: 'flex', gap: 0, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
               {TF.map(t => <div key={t} onClick={() => setActiveTf(t)} style={tfStyle(t === activeTf)}>{t}</div>)}
             </div>
-            {dense && (
-              <div style={{ display: 'flex', gap: 6, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>
-                <div style={{ padding: '2px 7px', border: '1px solid var(--line)' }}>EMA 21/55</div>
-                <div style={{ padding: '2px 7px', border: '1px solid var(--line)' }}>ATR 14</div>
-                <div style={{ padding: '2px 7px', border: '1px solid var(--line)' }}>VOL-PROFIL</div>
-              </div>
-            )}
             <div style={{ flex: 1 }} />
             {/* Was a static "MOMENTUM-M7 · AKTIV" mock badge unrelated to any
                 real active strategy — replaced with the strategy actually
@@ -376,18 +355,18 @@ export default function ProTerminal() {
           <StatusPanel loading={openTradesQ.loading} error={openTradesQ.error} onRetry={openTradesQ.reload} />
           {!openTradesQ.loading && !openTradesQ.error && (
           <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '4px 9px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
+            <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '4px 9px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
               <div>SYMBOL</div><div>RICHTUNG</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div style={{ textAlign: 'right' }}>STRATEGIE</div><div style={{ textAlign: 'right' }}>P/L</div>
             </div>
             {trades.map((t) => {
               const pnl = pnlDisplay(livePnl.get(t.id)?.pnl);
               return (
-                <div key={t.id} style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '5px 9px', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
+                <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '5px 9px', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
                   <div style={{ color: 'var(--txt)' }}>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
-                  <div style={{ textAlign: 'right' }}>{t.vol}</div><div style={{ textAlign: 'right' }}>{t.entryFmt}</div>
-                  <div style={{ textAlign: 'right' }}>{t.sl}</div><div style={{ textAlign: 'right' }}>{t.tp}</div>
-                  <div style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.strategy}</div>
-                  <div style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
+                  <div data-label="Vol." style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
+                  <div data-label="SL" style={{ textAlign: 'right' }}>{t.sl}</div><div data-label="TP" style={{ textAlign: 'right' }}>{t.tp}</div>
+                  <div data-label="Strategie" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.strategy}</div>
+                  <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
                 </div>
               );
             })}
@@ -510,10 +489,10 @@ export default function ProTerminal() {
               ))}
             </div>
 
-            <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Equity-Kurve (Backtest)</div>
-            <div style={{ height: 96, background: 'var(--chart)', borderBottom: '1px solid var(--line)' }}>
+            <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Equity-Kurve (Backtest) · je Trade</div>
+            <div style={{ height: 150, flexShrink: 0, background: 'var(--chart)', borderBottom: '1px solid var(--line)' }}>
               {manualRun?.trades?.length > 0 ? (
-                <EquityCurve trades={manualRun.trades} />
+                <PnlChart trades={backtestCurve} start={BACKTEST_START_EQUITY} />
               ) : (
                 <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
                   {manualRun
@@ -561,50 +540,9 @@ export default function ProTerminal() {
         )}
         </ErrorBoundary>
 
-        {/* No real AI/analytics engine generates these suggestions (per PR
-            #24's docs — unchanged status) — same treatment as Multi-Chart's
-            Strategie-Matrix/Faktor-Auslastung: heading labeled and the
-            content dimmed + tagged MOCK rather than looking like live
-            engine output, layout kept as-is. */}
-        <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>
-          Strategie-Verbesserungen <span style={{ color: 'var(--txt3)', textTransform: 'none', letterSpacing: 0 }}>· noch nicht verfügbar (MOCK)</span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', opacity: 0.5 }}>
-          {STRATEGY_SUGGESTIONS.filter(s => dense || !s.denseOnly).map((s, i) => (
-            <div key={i} style={{ padding: '8px 9px', borderBottom: '1px solid var(--line)', borderLeft: `2px solid ${s.priority === 'HOCH' ? 'var(--acc)' : 'var(--line2)'}` }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>
-                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: s.priority === 'NIEDRIG' ? 'var(--txt3)' : (s.priority === 'HOCH' ? 'var(--acc)' : 'var(--txt2)'), letterSpacing: '0.08em' }}>{s.priority}</div>
-                <div style={{ fontWeight: 600, fontSize: 11 }}>{s.title}</div>
-              </div>
-              <div style={{ color: 'var(--txt2)', lineHeight: 1.5, marginTop: 3, fontSize: 11 }}>{s.body}</div>
-              {s.expect && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', marginTop: 5 }}>{s.expect}</div>}
-              {s.actions && (dense || s.priority === 'HOCH') && (
-                <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
-                  <button disabled style={{ background: 'var(--acc)', border: 0, color: '#fff', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '4px 10px', cursor: 'not-allowed', letterSpacing: '0.06em' }}>ÜBERNEHMEN</button>
-                  <button disabled style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '4px 10px', cursor: 'not-allowed', letterSpacing: '0.06em' }}>BACKTEST</button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
+        <NotAvailable title="Strategie-Verbesserungen">Die App erzeugt noch keine Vorschläge zu den Strategien.</NotAvailable>
         {dense && (
-          <>
-            {/* No real signal-factor engine backs these values either (same
-                mock status as above) — dimmed + labeled, layout unchanged. */}
-            <div style={{ padding: '6px 9px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>
-              Signal-Faktoren · aktuell <span style={{ color: 'var(--txt3)', textTransform: 'none', letterSpacing: 0 }}>· noch nicht verfügbar (MOCK)</span>
-            </div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, opacity: 0.5 }}>
-              {SIGNAL_FACTORS.map((f, i, arr) => (
-                <div key={f.label} style={{ display: 'flex', padding: '4px 9px', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none' }}>
-                  <div style={{ width: 12, color: f.on ? 'var(--acc)' : 'var(--txt3)' }}>{f.on ? '✓' : '×'}</div>
-                  <div style={{ flex: 1, color: f.on ? 'var(--txt2)' : 'var(--txt3)' }}>{f.label}</div>
-                  <div style={{ color: f.on ? 'var(--txt)' : 'var(--txt3)' }}>{f.val}</div>
-                </div>
-              ))}
-            </div>
-          </>
+          <NotAvailable title="Signal-Faktoren">Die App wertet einzelne Signal-Faktoren noch nicht aus.</NotAvailable>
         )}
       </div>
     </div>
