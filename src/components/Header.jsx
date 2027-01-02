@@ -156,7 +156,7 @@ const GROUPS = [
 
 const tabBtn = {
   position: 'relative', background: 'transparent', border: 0, borderRight: '1px solid var(--line)',
-  color: 'var(--txt)', fontFamily: 'inherit', fontSize: 11, letterSpacing: '0.06em', padding: '0 16px',
+  color: 'var(--txt)', fontFamily: 'inherit', fontSize: 12, letterSpacing: '0.06em', padding: '0 16px',
   cursor: 'pointer', textTransform: 'uppercase', height: '100%', whiteSpace: 'nowrap', flexShrink: 0,
 };
 
@@ -214,7 +214,7 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
         style={{ ...tabBtn, display: 'flex', alignItems: 'center', gap: 5 }}
       >
         {group.label}
-        <span style={{ fontSize: 8 }}>{open ? '▲' : '▼'}</span>
+        <span style={{ fontSize: 11 }}>{open ? '▲' : '▼'}</span>
         {active && (
           <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />
         )}
@@ -230,7 +230,7 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
               onClick={goQuickSelect}
               style={{
                 display: 'block', width: '100%', textAlign: 'left', background: 'var(--panel2)', border: 0,
-                borderBottom: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: 'inherit', fontSize: 10,
+                borderBottom: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: 'inherit', fontSize: 12,
                 letterSpacing: '0.05em', padding: '8px 12px', cursor: 'pointer', textTransform: 'uppercase',
               }}
             >
@@ -244,7 +244,7 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
               style={{
                 display: 'block', width: '100%', textAlign: 'left', background: page === item.key ? 'var(--accsoft)' : 'transparent',
                 border: 0, borderBottom: '1px solid var(--line)', color: 'var(--txt)', fontFamily: 'inherit',
-                fontSize: 11, letterSpacing: '0.04em', padding: '9px 12px', cursor: 'pointer', textTransform: 'uppercase',
+                fontSize: 12, letterSpacing: '0.04em', padding: '9px 12px', cursor: 'pointer', textTransform: 'uppercase',
               }}
             >
               {item.label}
@@ -267,10 +267,10 @@ export default function Header({ page, setPage }) {
       <div style={{ display: 'flex', alignItems: 'stretch', background: 'var(--panel)', borderBottom: '1px solid var(--line)', height: 38, overflowX: 'auto', overflowY: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '0 14px 0 12px', borderRight: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap' }}>
           <div style={{ width: 13, height: 13, background: 'var(--acc)', flexShrink: 0 }} />
-          <div className="sc-hide-mobile" style={{ fontWeight: 700, letterSpacing: '0.14em', fontSize: 12 }}>
+          <div className="sc-hide-mobile" style={{ fontWeight: 700, letterSpacing: '0.14em', fontSize: 13 }}>
             SIERRA<span style={{ color: 'var(--txt3)', fontWeight: 500 }}> COMMAND</span>
           </div>
-          <div className="sc-hide-mobile" style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)', border: '1px solid var(--line)', padding: '1px 4px' }}>v4.2.1</div>
+          <div className="sc-hide-mobile" style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line)', padding: '1px 4px' }}>v4.2.1</div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'stretch', flexShrink: 0 }}>
@@ -295,30 +295,30 @@ export default function Header({ page, setPage }) {
         <div style={{ flex: 1, minWidth: 12 }} />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 0, borderLeft: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          <div className="sc-hide-mobile" style={{ padding: '0 10px', fontSize: 10, color: 'var(--txt3)', letterSpacing: '0.08em' }}>ANSICHT</div>
-          <button className="sc-hide-mobile" onClick={setPro} style={{ ...tabBtn, borderLeft: '1px solid var(--line)', fontSize: 11, padding: '0 12px' }}>
+          <div className="sc-hide-mobile" style={{ padding: '0 10px', fontSize: 11, color: 'var(--txt3)', letterSpacing: '0.08em' }}>ANSICHT</div>
+          <button className="sc-hide-mobile" onClick={setPro} style={{ ...tabBtn, borderLeft: '1px solid var(--line)', fontSize: 12, padding: '0 12px' }}>
             Professionell
             {dense && <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />}
           </button>
-          <button className="sc-hide-mobile" onClick={setSimple} style={{ ...tabBtn, borderLeft: '1px solid var(--line)', fontSize: 11, padding: '0 12px' }}>
+          <button className="sc-hide-mobile" onClick={setSimple} style={{ ...tabBtn, borderLeft: '1px solid var(--line)', fontSize: 12, padding: '0 12px' }}>
             Einfach
             {!dense && <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />}
           </button>
-          <button onClick={toggleTheme} style={{ background: 'transparent', border: 0, borderRight: '1px solid var(--line)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '0 12px', height: '100%', cursor: 'pointer', letterSpacing: '0.06em' }}>
+          <button onClick={toggleTheme} style={{ background: 'transparent', border: 0, borderRight: '1px solid var(--line)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '0 12px', height: '100%', cursor: 'pointer', letterSpacing: '0.06em' }}>
             {themeLabel}
           </button>
           <div className="sc-hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '0 14px' }}>
             <div style={{ width: 7, height: 7, background: 'var(--acc)' }} />
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>DEMO · SC-EU-01</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>DEMO · SC-EU-01</div>
           </div>
         </div>
       </div>
 
-      <div className="sc-ticker" style={{ display: 'flex', whiteSpace: 'nowrap', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
+      <div className="sc-ticker" style={{ display: 'flex', whiteSpace: 'nowrap', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
           <div style={{ padding: '0 10px', color: 'var(--txt3)', letterSpacing: '0.08em', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>MÄRKTE</div>
           {ticker.map(t => (
-            <div key={t.key} title={t.title} style={{ flexShrink: 0, padding: '0 11px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
+            <div key={t.key} title={t.title} style={{ flexShrink: 0, padding: '0 9px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
               <span style={{ color: 'var(--txt2)' }}>{t.sym}</span>{' '}
               <span style={{ color: 'var(--txt)' }}>{t.price}</span>{' '}
               <span style={{ color: 'var(--txt3)' }}>{t.chg}</span>
@@ -329,13 +329,13 @@ export default function Header({ page, setPage }) {
         <div style={{ flex: 1 }} />
         {/* Sticky: must stay visible when outage notes make the ticker wider than the screen. */}
         <div className="sc-ticker-status" style={{ display: 'flex', alignItems: 'center', height: '100%', borderLeft: '1px solid var(--line)', background: 'var(--panel2)', right: 0 }}>
-          <div title={engine.title} style={{ padding: '0 11px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
-          <div title={feed.title} style={{ padding: '0 11px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
+          <div title={engine.title} style={{ padding: '0 9px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
+          <div title={feed.title} style={{ padding: '0 9px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
           {/* Real round-trip time of the ticker's own price poll (see
               useTickerPrices) — was a static "12 ms" mockup value before;
               TICKS/S was removed outright rather than faked, since this app
               polls REST endpoints and has no actual tick feed to count. */}
-          <div style={{ padding: '0 11px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>LATENZ <span style={{ color: 'var(--txt)' }}>{latencyLabel}</span></div>
+          <div style={{ padding: '0 9px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>LATENZ <span style={{ color: 'var(--txt)' }}>{latencyLabel}</span></div>
         </div>
       </div>
     </>

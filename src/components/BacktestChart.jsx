@@ -68,7 +68,7 @@ export default function BacktestChart({ candles, trades, selected, onSelect }) {
     const ticks = Array.from({ length: tickCount }, (_, i) => from + Math.round(((i + 0.5) / tickCount) * (shown.length - 1)));
 
     const grid = (
-      <g fontFamily={MONO} fontSize="10" fill="var(--txt2)">
+      <g fontFamily={MONO} fontSize="11" fill="var(--txt2)">
         {[0.1, 0.3, 0.5, 0.7, 0.9].map((f) => (
           <g key={f}>
             <line x1="0" x2={plotW} y1={plotH * f} y2={plotH * f} stroke="var(--grid)" />
@@ -87,7 +87,7 @@ export default function BacktestChart({ candles, trades, selected, onSelect }) {
       const level = (v, color, label) => (
         <g key={label}>
           <line x1={x1} x2={x2} y1={Y(v)} y2={Y(v)} stroke={color} strokeWidth="1.3" strokeDasharray={label === 'Einstieg' ? undefined : '4 3'} />
-          <text x={Math.max(4, x1 - 5)} y={Y(v) + 3} textAnchor={x1 > 70 ? 'end' : 'start'} fontSize="10" fontFamily={MONO} fill={color}>{label}</text>
+          <text x={Math.max(4, x1 - 5)} y={Y(v) + 3} textAnchor={x1 > 70 ? 'end' : 'start'} fontSize="11" fontFamily={MONO} fill={color}>{label}</text>
         </g>
       );
       body = (

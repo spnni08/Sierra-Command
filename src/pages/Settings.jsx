@@ -12,23 +12,23 @@ function ConnectionCard({ title, connected, createdAt, live }) {
   return (
     <div style={{ background: 'var(--panel)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 9, borderLeft: live ? '2px solid var(--acc)' : undefined }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontWeight: 600, fontSize: 12 }}>{title}</div>
+        <div style={{ fontWeight: 600, fontSize: 13 }}>{title}</div>
         <div style={{ flex: 1 }} />
         <div style={{
-          fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, padding: '1px 6px',
+          fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, padding: '1px 6px',
           color: connected ? (live ? '#fff' : 'var(--txt2)') : 'var(--txt3)',
           background: connected && live ? 'var(--acc)' : 'transparent',
           border: connected ? '1px solid var(--line2)' : '1px solid var(--line2)',
         }}>{connected ? 'VERBUNDEN' : 'NICHT VERBUNDEN'}</div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           <div style={{ color: 'var(--txt2)' }}>Status</div>
           <div>{connected ? `Hinterlegt seit ${createdAt}` : 'Keine Zugangsdaten hinterlegt'}</div>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-        <button disabled title="Zugangsdaten-Verwaltung (Hinzufügen/Ändern) ist noch nicht angebunden" style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt3)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '4px 10px', cursor: 'not-allowed' }}>
+        <button disabled title="Zugangsdaten-Verwaltung (Hinzufügen/Ändern) ist noch nicht angebunden" style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt3)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '4px 10px', cursor: 'not-allowed' }}>
           {connected ? 'NEU VERBINDEN' : 'VERBINDEN'}
         </button>
       </div>
@@ -52,14 +52,14 @@ function DemoNotAutomatable({ title, reason }) {
   return (
     <div style={{ background: 'var(--panel)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 9 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontWeight: 600, fontSize: 12 }}>{title}</div>
+        <div style={{ fontWeight: 600, fontSize: 13 }}>{title}</div>
         <div style={{ flex: 1 }} />
         <div style={{
-          fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, padding: '1px 6px',
+          fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, padding: '1px 6px',
           color: 'var(--txt3)', border: '1px solid var(--line2)',
         }}>NICHT VERFÜGBAR</div>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--txt2)', lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: 'var(--txt2)', lineHeight: 1.5 }}>
         Keine automatisierte Demo-Anbindung möglich — {reason}
       </div>
     </div>
@@ -76,7 +76,7 @@ function fmtDe(ts) {
 function ToggleRow({ label, checked, onChange }) {
   return (
     <div style={{ background: 'var(--panel)', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
-      <div style={{ fontSize: 12, flex: 1 }}>{label}</div>
+      <div style={{ fontSize: 13, flex: 1 }}>{label}</div>
       <button
         onClick={() => onChange(!checked)}
         role="switch"
@@ -151,28 +151,28 @@ export default function Settings() {
     return (
       <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
         <div style={{ background: 'var(--panel)', border: '1px solid var(--line)', padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', width: 280 }}>
-          <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--txt2)' }}>Zugriff geschützt</div>
-          <div style={{ fontSize: 11, color: 'var(--txt3)', textAlign: 'center' }}>PIN eingeben, um API-Verwaltung zu öffnen</div>
+          <div style={{ fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--txt2)' }}>Zugriff geschützt</div>
+          <div style={{ fontSize: 12, color: 'var(--txt3)', textAlign: 'center' }}>PIN eingeben, um API-Verwaltung zu öffnen</div>
 
           <div style={{ display: 'flex', gap: 6 }}>
             {Array.from({ length: PIN_LEN }).map((_, i) => (
               <div key={i} style={{
                 width: 32, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontFamily: "'IBM Plex Mono',monospace", fontSize: 20,
-                background: 'var(--panel3)', border: `1px solid ${pinError ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
+                background: 'var(--panel3)', border: `1px solid ${pinError ? 'var(--neg)' : 'var(--line2)'}`, color: 'var(--txt)',
               }}>
                 {pinValue[i] ? '•' : ''}
               </div>
             ))}
           </div>
 
-          {pinError && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--acc)' }}>Falscher PIN</div>}
+          {pinError && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--neg)' }}>Falscher PIN</div>}
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6, width: '100%' }}>
             {['1','2','3','4','5','6','7','8','9'].map(d => (
               <button key={d} onClick={() => handlePinInput(d)} style={{ padding: '10px 0', background: 'var(--panel3)', border: '1px solid var(--line2)', color: 'var(--txt)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, cursor: 'pointer' }}>{d}</button>
             ))}
-            <button onClick={backspace} style={{ padding: '10px 0', background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, cursor: 'pointer' }}>⌫</button>
+            <button onClick={backspace} style={{ padding: '10px 0', background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, cursor: 'pointer' }}>⌫</button>
             <button onClick={() => handlePinInput('0')} style={{ padding: '10px 0', background: 'var(--panel3)', border: '1px solid var(--line2)', color: 'var(--txt)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, cursor: 'pointer' }}>0</button>
             <div />
           </div>
@@ -204,22 +204,22 @@ function SettingsPanel({ onLock }) {
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', padding: '11px 16px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>API-Verwaltung</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>API-Verwaltung</div>
         <div style={{ flex: 1 }} />
-        <button onClick={onLock} style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '5px 10px', cursor: 'pointer', letterSpacing: '0.06em' }}>SPERREN</button>
+        <button onClick={onLock} style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '5px 10px', cursor: 'pointer', letterSpacing: '0.06em' }}>SPERREN</button>
       </div>
 
       <StatusPanel loading={credentialsQ.loading} error={credentialsQ.error} onRetry={credentialsQ.reload} />
 
       {!credentialsQ.loading && !credentialsQ.error && (<>
-      <div style={{ background: 'var(--panel)', padding: '8px 16px', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase', borderTop: '2px solid var(--line2)' }}>Benachrichtigungen</div>
+      <div style={{ background: 'var(--panel)', padding: '8px 16px', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase', borderTop: '2px solid var(--line2)' }}>Benachrichtigungen</div>
       <ToggleRow
         label="Trade-Benachrichtigungen"
         checked={tradeNotificationsEnabled}
         onChange={setTradeNotifications}
       />
 
-      <div style={{ background: 'var(--panel)', padding: '8px 16px', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase', borderTop: '2px solid var(--line2)' }}>Demo</div>
+      <div style={{ background: 'var(--panel)', padding: '8px 16px', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase', borderTop: '2px solid var(--line2)' }}>Demo</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(340px,100%),1fr))', gap: 1, background: 'var(--line)' }}>
         <ConnectionCard
           title="MT5 (OANDA) — Demo-Zugang"
@@ -257,7 +257,7 @@ function SettingsPanel({ onLock }) {
         />
       </div>
 
-      <div style={{ background: 'var(--acc2)', padding: '8px 16px', fontSize: 10, letterSpacing: '0.1em', color: '#fff', textTransform: 'uppercase', borderTop: '2px solid var(--acc)' }}>Live — Echtes Kapital</div>
+      <div style={{ background: 'var(--acc2)', padding: '8px 16px', fontSize: 11, letterSpacing: '0.1em', color: '#fff', textTransform: 'uppercase', borderTop: '2px solid var(--acc)' }}>Live — Echtes Kapital</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(340px,100%),1fr))', gap: 1, background: 'var(--line)' }}>
         <ConnectionCard
           live

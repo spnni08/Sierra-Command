@@ -55,7 +55,7 @@ function SortHeaderSmall({ label, sortKey, sort, onSort, align }) {
       }}
     >
       {label}
-      {active && <span style={{ fontSize: 8 }}>{sort.dir === 'asc' ? '▲' : '▼'}</span>}
+      {active && <span style={{ fontSize: 11 }}>{sort.dir === 'asc' ? '▲' : '▼'}</span>}
     </button>
   );
 }
@@ -71,7 +71,7 @@ const GROUP_GRID = 'minmax(110px,1fr) 90px 110px 80px 110px 90px 110px 140px';
 function GroupTable({ rows, labelKey, labelHeader, sort, onSort }) {
   const sorted = useMemo(() => [...rows].sort((a, b) => compareByField(a, b, sort.key, sort.dir)), [rows, sort]);
   return (
-    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflow: 'auto' }}>
+    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflow: 'auto' }}>
       <div style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, minWidth: GROUP_MIN_WIDTH, gap: 8, padding: '4px 10px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
         <SortHeaderSmall label={labelHeader} sortKey={labelKey} sort={sort} onSort={onSort} />
         <SortHeaderSmall label="TRADES" sortKey="tradeCount" sort={sort} onSort={onSort} align="right" />
@@ -151,12 +151,12 @@ function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
   }, [byAssetSession, metricKey]);
 
   if (symbols.length === 0) {
-    return <div style={{ padding: 16, fontSize: 11, color: 'var(--txt2)' }}>{REASON.noTrades}</div>;
+    return <div style={{ padding: 16, fontSize: 12, color: 'var(--txt2)' }}>{REASON.noTrades}</div>;
   }
 
   return (
     <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
         <div style={{ color: 'var(--txt3)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Kennzahl</div>
         <div style={{ display: 'flex' }}>
           {MATRIX_METRICS.map((m, i) => (
@@ -166,7 +166,7 @@ function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
       </div>
 
       <div style={{ overflow: 'auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: `120px repeat(${sessions.length}, 130px)`, gap: 4, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `120px repeat(${sessions.length}, 130px)`, gap: 4, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <div />
           {sessions.map((s) => (
             <div key={s} style={{ textAlign: 'center', color: 'var(--txt3)', padding: '2px 0' }} title={s === '–' ? NO_SESSION_TOOLTIP : undefined}>{s}</div>
@@ -201,7 +201,7 @@ function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
                     <div style={{ position: 'relative', color: lowData ? 'var(--txt3)' : 'var(--txt)', fontWeight: 600 }}>
                       {lowData ? 'wenig Daten' : metric.fmt(cell[metricKey])}
                     </div>
-                    {!lowData && <div style={{ position: 'relative', fontSize: 8, color: 'var(--txt3)' }}>{cell.tradeCount} Trades</div>}
+                    {!lowData && <div style={{ position: 'relative', fontSize: 11, color: 'var(--txt3)' }}>{cell.tradeCount} Trades</div>}
                   </button>
                 );
               })}
@@ -210,7 +210,7 @@ function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
         </div>
       </div>
 
-      <div style={{ fontSize: 11, color: 'var(--txt2)', borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+      <div style={{ fontSize: 12, color: 'var(--txt2)', borderTop: '1px solid var(--line)', paddingTop: 10 }}>
         {bestComboSentence(bestCombo)}
       </div>
     </div>
@@ -228,17 +228,17 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, flexWrap: 'wrap' }}>
         <select
           value={tradeSymbol ?? ''} onChange={(e) => setTradeSymbol(e.target.value || null)}
-          style={{ fontFamily: 'inherit', fontSize: 10, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${tradeSymbol ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
+          style={{ fontFamily: 'inherit', fontSize: 12, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${tradeSymbol ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
         >
           <option value="">ALLE ASSETS</option>
           {symbolOptions.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <select
           value={tradeSession ?? ''} onChange={(e) => setTradeSession(e.target.value || null)}
-          style={{ fontFamily: 'inherit', fontSize: 10, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${tradeSession ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
+          style={{ fontFamily: 'inherit', fontSize: 12, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${tradeSession ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
         >
           <option value="">ALLE SESSIONS</option>
           {sessionOptions.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -250,7 +250,7 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
         <button disabled={to >= total} onClick={() => setTradesOffset(tradesOffset + TRADES_LIMIT)} style={{ ...segBtn(false, true), opacity: to >= total ? 0.4 : 1 }}>WEITER</button>
       </div>
 
-      <div style={{ overflow: 'auto', flex: 1, minHeight: 0, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+      <div style={{ overflow: 'auto', flex: 1, minHeight: 0, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: TRADES_GRID, gap: 6, padding: '4px 10px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
           <SortHeaderSmall label="DATUM/UHRZEIT" sortKey="closedAt" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} />
           <SortHeaderSmall label="SYMBOL" sortKey="symbol" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} />
@@ -360,8 +360,8 @@ export default function StrategyDetailModal({ strategyId, strategyName, source, 
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--txt)' }}>{name}</div>
-          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase' }}>{sourceLabel}</div>
-          {rangeLabel && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase' }}>{rangeLabel}</div>}
+          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase' }}>{sourceLabel}</div>
+          {rangeLabel && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase' }}>{rangeLabel}</div>}
           <div style={{ flex: 1 }} />
           <button onClick={onClose} title="Schließen (ESC)" style={{ all: 'unset', cursor: 'pointer', color: 'var(--txt2)', fontSize: 16, padding: '0 4px' }}>✕</button>
         </div>
@@ -371,12 +371,12 @@ export default function StrategyDetailModal({ strategyId, strategyName, source, 
         {detail && (
           <>
             {detail.hasSyntheticDailyCandles && (
-              <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>⚠</span>
                 <span>{SYNTHETIC_CANDLE_TOOLTIP}</span>
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div><div style={{ color: 'var(--txt3)' }}>TRADES</div><div style={{ color: 'var(--txt)' }}>{fmtInt(detail.overall.tradeCount)}</div></div>
               <div><div style={{ color: 'var(--txt3)' }}>PNL</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.pnlTotalUsd)}</div></div>
               <div><div style={{ color: 'var(--txt3)' }}>WINRATE</div><div style={{ color: 'var(--txt)' }} title={detail.overall.winRate === null ? REASON.winRate : undefined}>{fmtPct(detail.overall.winRate)}</div></div>
@@ -387,7 +387,7 @@ export default function StrategyDetailModal({ strategyId, strategyName, source, 
               <div><div style={{ color: 'var(--txt3)' }}>OFFEN</div><div style={{ color: 'var(--txt2)' }}>{detail.openCount}</div></div>
             </div>
 
-            <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '8px 16px', gap: 0, borderBottom: '1px solid var(--line)' }}>
+            <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '8px 16px', gap: 0, borderBottom: '1px solid var(--line)' }}>
               {TABS.map((t, i) => (
                 <button key={t.key} onClick={() => setActiveTab(t.key)} style={segBtn(activeTab === t.key, i === 0)}>{t.label.toUpperCase()}</button>
               ))}

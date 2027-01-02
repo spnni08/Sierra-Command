@@ -1,40 +1,23 @@
-// Shared strategy-stats table building blocks — used by Dashboard's
-// truncated widget and the full Auswertung page, so both stay visually and
-// behaviorally identical rather than maintaining two markup copies.
-//
-// Column layout: name/symbol/profit-factor/sharpe/max-drawdown always;
-// winrate is opt-in via `showWinrate` since Dashboard's compact widget
-// doesn't have room for it.
-const BASE_COLUMNS = '1fr 90px 90px 90px 90px';
-const WITH_WINRATE_COLUMNS = '1fr 90px 90px 90px 90px 90px';
+const GRID = { display: 'grid', gridTemplateColumns: 'minmax(150px,1fr) repeat(5, 104px)', gap: 8, padding: '5px 12px', borderBottom: '1px solid var(--line)', minWidth: 734 };
 
-export function strategyStatsGridColumns(showWinrate) {
-  return showWinrate ? WITH_WINRATE_COLUMNS : BASE_COLUMNS;
-}
-
-export function StrategyStatsHeaderRow({ showWinrate, minWidth }) {
-  const gridTemplateColumns = strategyStatsGridColumns(showWinrate);
+// The dashboard's strategy table. rows: { id, name, active, cells }, where
+// cells holds one entry per column ('text' or { text, color }) and is falsy
+// when the strategy has no figures yet: then the row says so in words.
+export function StrategyStatsTable({ columns, rows, emptyText }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns, padding: '4px 12px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth, position: 'sticky', top: 0, background: 'var(--panel)' }}>
-      <div>STRATEGIE</div><div>SYMBOL</div><div style={{ textAlign: 'right' }}>PROFIT-F.</div><div style={{ textAlign: 'right' }}>SHARPE</div><div style={{ textAlign: 'right' }}>MAX. DD</div>
-      {showWinrate && <div style={{ textAlign: 'right' }}>WINRATE</div>}
-    </div>
-  );
-}
-
-// IMPORTANT design rule: winrate is deliberately rendered as plain/neutral
-// text (var(--txt2)), never colored green/red like the other metrics —
-// winrate alone can mislead when real PnL is what actually matters.
-export function StrategyStatsRow({ row, showWinrate, minWidth }) {
-  const gridTemplateColumns = strategyStatsGridColumns(showWinrate);
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns, padding: '5px 12px', borderBottom: '1px solid var(--line)', minWidth }}>
-      <div style={{ color: row.active ? 'var(--txt)' : 'var(--txt3)' }}>{row.name}</div>
-      <div style={{ color: 'var(--txt2)' }}>{row.symbol}</div>
-      <div style={{ textAlign: 'right' }}>{row.profitFactor}</div>
-      <div style={{ textAlign: 'right' }}>{row.sharpe}</div>
-      <div style={{ textAlign: 'right', color: 'var(--acc)' }}>{row.maxDrawdown}</div>
-      {showWinrate && <div style={{ textAlign: 'right', color: 'var(--txt2)' }}>{row.winrate}</div>}
+    <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflow: 'auto', maxHeight: 240 }}>
+      <div style={{ ...GRID, color: 'var(--txt3)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
+        <div>STRATEGIE</div>
+        {columns.map(c => <div key={c} style={{ textAlign: 'right' }}>{c}</div>)}
+      </div>
+      {rows.map(row => (
+        <div key={row.id} style={GRID}>
+          <div style={{ color: row.active ? 'var(--txt)' : 'var(--txt3)' }}>{row.name}</div>
+          {row.cells
+            ? row.cells.map((c, i) => <div key={columns[i]} style={{ textAlign: 'right', color: c?.color }}>{c?.text ?? c}</div>)
+            : <div style={{ gridColumn: '2 / -1', textAlign: 'right', color: 'var(--txt3)' }}>{emptyText}</div>}
+        </div>
+      ))}
     </div>
   );
 }

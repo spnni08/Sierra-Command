@@ -1,31 +1,43 @@
-html, body { margin: 0; padding: 0; background: #0a0a0b; }
+html, body { margin: 0; padding: 0; background: var(--bg); }
 * { box-sizing: border-box; }
-a { color: #e0243d; text-decoration: none; }
-a:hover { color: #ff4a60; }
+a { color: var(--acctxt); text-decoration: none; }
+a:hover { text-decoration: underline; }
 ::-webkit-scrollbar { width: 9px; height: 9px; }
-::-webkit-scrollbar-thumb { background: #33333a; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--panel2); }
+/* Die Kurszeile ist nur 30 px hoch, eine volle Leiste verdeckt die Kurse. */
+.sc-ticker::-webkit-scrollbar { height: 4px; }
+/* Sonst legt der Browser im dunklen Design eine weiße Fläche hinter den Chart. */
+iframe { color-scheme: normal; }
+/* Firefox kennt die Regeln darüber nicht. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: var(--scroll) var(--panel2); }
+}
 
+/* --acc  = Marke, aktive Schalter, Auswahl (Blau)
+   --neg  = nur Verluste und Fehler (Rot), --pos = nur Gewinne (Grün)
+   Text auf allen Flächen hat mindestens 4,5:1 Kontrast. */
 :root {
+  color-scheme: dark;
   --bg:#0a0a0b; --panel:#101012; --panel2:#17171a; --panel3:#1d1d21;
   --line:#26262b; --line2:#33333a;
-  --txt:#d7d7db; --txt2:#8b8b94; --txt3:#5b5b64;
-  --acc:#e0243d; --acc2:#93131f; --accsoft:#2a1015;
+  --txt:#e4e4e8; --txt2:#b4b4bd; --txt3:#92929d;
+  --acc:#2b6be6; --acc2:#1d4fb3; --accsoft:#14233f; --acctxt:#7aa7ff;
+  --scroll:#5a5a65;
   --chart:#0c0c0e; --grid:#1a1a1e;
   --up:#a2a2ab; --down:#0d0d10; --downedge:#71717b; --wick:#6c6c75;
-  /* Profit/loss coloring — --neg mirrors --acc (already used for
-     drawdown/loss coloring in Dashboard/ProTerminal); --pos is the equity
-     curve's existing green, now shared by every P/L display. */
-  --pos:#16a34a; --neg:var(--acc);
+  --pos:#2fbf68; --neg:#ff5468; --negsoft:#2a1015; --negline:#7a2530;
 }
 [data-theme="light"] {
+  color-scheme: light;
   --bg:#e9ebee; --panel:#ffffff; --panel2:#f4f5f7; --panel3:#e9ebef;
   --line:#d2d6dc; --line2:#bdc3cb;
-  --txt:#12151a; --txt2:#59616e; --txt3:#8a929e;
-  --acc:#1450c4; --acc2:#0c3894; --accsoft:#dbe6fb;
+  --txt:#12151a; --txt2:#444b57; --txt3:#5b6370;
+  --acc:#1450c4; --acc2:#0c3894; --accsoft:#dbe6fb; --acctxt:#1450c4;
+  --scroll:#9aa2ae;
   --chart:#ffffff; --grid:#e9ecf0;
   --up:#9aa0a8; --down:#14171c; --downedge:#14171c; --wick:#767c85;
-  --pos:#0f8a3c; --neg:#c81e3a;
+  --pos:#0b7433; --neg:#c01a35; --negsoft:#fbe4e8; --negline:#e3a3ae;
 }
 
 #root { height: 100vh; }
@@ -68,8 +80,8 @@ input { font: inherit; }
   .sc-trade-head { display: none !important; }
   .sc-trade-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px 10px !important; min-width: 0 !important; padding: 9px 12px !important; }
   .sc-trade-row > * { text-align: left !important; overflow-wrap: anywhere; }
-  .sc-trade-row > [data-label]::before { content: attr(data-label); display: block; font-size: 9px; color: var(--txt3); }
-  .sc-trade-row > .sc-trade-pnl { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 12px; }
+  .sc-trade-row > [data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--txt3); }
+  .sc-trade-row > .sc-trade-pnl { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 13px; }
   .sc-cal-nav { min-height: 34px; min-width: 38px; }
 }
 
