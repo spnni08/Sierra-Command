@@ -83,11 +83,11 @@ export async function login(username, password) {
   }
 }
 
-async function getJson(path) {
-  const res = await fetch(`${BASE_URL}${path}`, { headers: { ...authHeaders() } });
+async function getJson(path, extraHeaders = {}) {
+  const res = await fetch(`${BASE_URL}${path}`, { headers: { ...authHeaders(), ...extraHeaders } });
   if (res.status === 401) handleUnauthorized(path);
   if (!res.ok) {
-    throw new Error(`Worker antwortete mit ${res.status}`);
+    throw Object.assign(new Error(`Worker antwortete mit ${res.status}`), { status: res.status });
   }
   const body = await res.json();
   return body.data;
@@ -221,8 +221,42 @@ export function fetchPnlCalendar(year, month) {
   return getJson(`/api/pnl-calendar${qs}`);
 }
 
+// Token from the Settings PIN unlock (30 min). The worker demands it on top of
+// the login for /api/credentials. Per tab only; the in-memory copy covers
+// browsers with blocked sessionStorage.
+const SETTINGS_SESSION_KEY = 'sierra_settings_session';
+let settingsSession = null;
+
+export function getSettingsSession() {
+  if (settingsSession) return settingsSession;
+  try {
+    return sessionStorage.getItem(SETTINGS_SESSION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setSettingsSession(token) {
+  settingsSession = token;
+  try {
+    sessionStorage.setItem(SETTINGS_SESSION_KEY, token);
+  } catch {
+    // in-memory copy above still works
+  }
+}
+
+export function clearSettingsSession() {
+  settingsSession = null;
+  try {
+    sessionStorage.removeItem(SETTINGS_SESSION_KEY);
+  } catch {
+    // see setSettingsSession
+  }
+}
+
+// Rejects with `err.status === 403` when the PIN session is missing/expired.
 export function fetchCredentials() {
-  return getJson('/api/credentials');
+  return getJson('/api/credentials', { 'X-Settings-Session': getSettingsSession() });
 }
 
 export async function putStrategySettings(strategyId, settings) {

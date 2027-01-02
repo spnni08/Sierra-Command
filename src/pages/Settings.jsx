@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchCredentials, unlockSettingsPin } from '../api/client';
+import { clearSettingsSession, fetchCredentials, getSettingsSession, setSettingsSession, unlockSettingsPin } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import StatusPanel from '../api/StatusPanel';
 
 const PIN_LEN = 6;
-const SESSION_KEY = 'sierra_settings_session';
 
 // Real connection status only (no add/reveal/rotate flow yet — see
 // Settings component comment below on why that's still out of scope).
@@ -97,22 +96,14 @@ function ToggleRow({ label, checked, onChange }) {
 }
 
 export default function Settings() {
-  const { settingsUnlocked, unlockSettings, lockSettings, tradeNotificationsEnabled, setTradeNotifications } = useApp();
+  const { settingsUnlocked, unlockSettings, lockSettings } = useApp();
   const [pinValue, setPinValue] = useState('');
   const [pinError, setPinError] = useState(false);
 
-  const loadCredentials = useCallback(() => fetchCredentials(), []);
-  const credentialsQ = useFetch(loadCredentials, [loadCredentials]);
-
-  const credentialFor = (provider, env) =>
-    (credentialsQ.data || []).find(c => c.provider === provider && c.env === env) || null;
-
   // Decodes the "<base64 json>.<base64 hmac>" token's payload just to read
   // its `exp` — the signature itself is opaque here and only re-verified
-  // server-side (see worker/src/auth.js's verifySettingsSession); this is a
-  // soft client-side gate only, not real enforcement (there's currently
-  // nothing on the Settings page that mutates data server-side to enforce
-  // this against — see the top-of-file comment in routes/api.js).
+  // server-side (see worker/src/auth.js's hasSettingsSession, enforced on
+  // /api/credentials). This only decides whether to show the PIN pad.
   const tokenIsValid = (token) => {
     if (!token) return false;
     try {
@@ -129,9 +120,7 @@ export default function Settings() {
   // avoids re-prompting for the PIN every time Settings mounts.
   useEffect(() => {
     if (settingsUnlocked) return;
-    let stored = null;
-    try { stored = sessionStorage.getItem(SESSION_KEY); } catch { /* private mode etc. */ }
-    if (tokenIsValid(stored)) unlockSettings();
+    if (tokenIsValid(getSettingsSession())) unlockSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -144,7 +133,7 @@ export default function Settings() {
         (async () => {
           const token = await unlockSettingsPin(next);
           if (token) {
-            try { sessionStorage.setItem(SESSION_KEY, token); } catch { /* private mode etc. */ }
+            setSettingsSession(token);
             unlockSettings();
           } else {
             setPinError(true);
@@ -192,12 +181,32 @@ export default function Settings() {
     );
   }
 
+  return <SettingsPanel onLock={() => { clearSettingsSession(); lockSettings(); }} />;
+}
+
+// Mounted only after the PIN unlock, so nothing is requested before it.
+function SettingsPanel({ onLock }) {
+  const { tradeNotificationsEnabled, setTradeNotifications } = useApp();
+
+  const loadCredentials = useCallback(() => fetchCredentials(), []);
+  const credentialsQ = useFetch(loadCredentials, [loadCredentials]);
+
+  // PIN session expired or rejected by the worker: back to the PIN pad.
+  const locked = credentialsQ.error?.status === 403;
+  useEffect(() => {
+    if (locked) onLock();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked]);
+
+  const credentialFor = (provider, env) =>
+    (credentialsQ.data || []).find(c => c.provider === provider && c.env === env) || null;
+
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', padding: '11px 16px' }}>
         <div style={{ fontSize: 13, fontWeight: 700 }}>API-Verwaltung</div>
         <div style={{ flex: 1 }} />
-        <button onClick={lockSettings} style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '5px 10px', cursor: 'pointer', letterSpacing: '0.06em' }}>SPERREN</button>
+        <button onClick={onLock} style={{ background: 'transparent', border: '1px solid var(--line2)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '5px 10px', cursor: 'pointer', letterSpacing: '0.06em' }}>SPERREN</button>
       </div>
 
       <StatusPanel loading={credentialsQ.loading} error={credentialsQ.error} onRetry={credentialsQ.reload} />

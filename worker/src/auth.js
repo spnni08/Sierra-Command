@@ -40,28 +40,24 @@ export function isPublicPath(pathname) {
 // Two things satisfy this check:
 //  1. The raw API_ACCESS_TOKEN, verbatim (legacy path, still supported so
 //     nothing that already has that value stops working).
-//  2. A short-lived HMAC-signed session token issued by either
-//     /api/settings/unlock (signSettingsSession) or /api/auth/login
-//     (signAppSession) — both use verifySignedSession below, just with
-//     different signing secrets. This is what lets the login flow's token
-//     actually authorize the rest of the app's API calls instead of needing
-//     a second, parallel auth system.
+//  2. A short-lived HMAC-signed session token issued by /api/auth/login
+//     (signAppSession).
+//
+// The PIN-unlock token is deliberately NOT accepted here: the PIN is a second
+// step on top of the login (see hasSettingsSession below), never a
+// replacement for it.
 export async function checkBearerToken(request, env) {
   const header = request.headers.get('Authorization') || '';
   const match = header.match(/^Bearer (.+)$/);
   if (!match) return false;
   const token = match[1];
-  // Each of the three checks below is independently gated on its own secret
+  // Each of the checks below is independently gated on its own secret
   // being configured, so a deploy that only sets up the username/password
   // login flow (APP_PASSWORD_HASH) and never sets the legacy API_ACCESS_TOKEN
   // still authorizes the session tokens that flow issues — a deploy missing
   // ALL of these secrets still fails closed, since every branch below is
   // then skipped and the function falls through to `return false`.
   if (env.API_ACCESS_TOKEN && token === env.API_ACCESS_TOKEN) return true;
-  // Not the raw token — check whether it's a valid signed session token from
-  // either the PIN-unlock flow or the username/password login flow. Try both
-  // secrets; a token only verifies against the one it was signed with.
-  if (env.SETTINGS_PIN && (await verifySignedSession(token, env.SETTINGS_PIN))) return true;
   if (env.APP_PASSWORD_HASH && (await verifySignedSession(token, env.APP_PASSWORD_HASH))) return true;
   return false;
 }
@@ -72,8 +68,8 @@ export function unauthorized() {
 
 // --- Settings-unlock session token -----------------------------------
 // On a correct PIN, /api/settings/unlock hands back a short-lived token
-// binding an expiry timestamp, HMAC-signed with SETTINGS_PIN so no extra
-// secret or storage is needed. Format: "<base64(payloadJson)>.<base64(hmac)>".
+// binding an expiry timestamp, HMAC-signed with settingsSessionSecret (below)
+// so no extra secret or storage is needed. Format: "<base64(payloadJson)>.<base64(hmac)>".
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 function toBase64(bytes) {
@@ -98,11 +94,9 @@ async function hmacKey(secret) {
 }
 
 // Generic signer/verifier underneath both signSettingsSession (keyed on
-// SETTINGS_PIN) and signAppSession (keyed on APP_PASSWORD_HASH) — same
-// token shape, same TTL, just a different HMAC secret per caller so a
-// PIN-unlock token and a login token aren't interchangeable by accident
-// (they don't need to be; both are separately accepted by checkBearerToken
-// above).
+// settingsSessionSecret) and signAppSession (keyed on APP_PASSWORD_HASH) —
+// same token shape, same TTL, just a different HMAC secret per caller so a
+// PIN-unlock token and a login token aren't interchangeable.
 async function signSession(secret) {
   const payload = JSON.stringify({ exp: Date.now() + SESSION_TTL_MS });
   const key = await hmacKey(secret);
@@ -125,12 +119,29 @@ async function verifySignedSession(token, secret) {
   }
 }
 
-export async function signSettingsSession(env) {
-  return signSession(env.SETTINGS_PIN);
+// A short numeric PIN is far too weak to be an HMAC key on its own, so it is
+// combined with a strong server-side secret. Null (= fail closed) when the
+// PIN or every strong secret is missing.
+function settingsSessionSecret(env) {
+  const strong = env.APP_PASSWORD_HASH || env.API_ACCESS_TOKEN;
+  if (!env.SETTINGS_PIN || !strong) return null;
+  return `settings-session:${strong}:${env.SETTINGS_PIN}`;
 }
 
-export async function verifySettingsSession(token, env) {
-  return verifySignedSession(token, env.SETTINGS_PIN);
+// Returns null when the deploy is missing the secrets needed to sign.
+export async function signSettingsSession(env) {
+  const secret = settingsSessionSecret(env);
+  return secret ? signSession(secret) : null;
+}
+
+// Header carrying the PIN-unlock token, sent in addition to the login's
+// Authorization header on PIN-protected routes.
+export const SETTINGS_SESSION_HEADER = 'X-Settings-Session';
+
+export async function hasSettingsSession(request, env) {
+  const secret = settingsSessionSecret(env);
+  if (!secret) return false;
+  return verifySignedSession(request.headers.get(SETTINGS_SESSION_HEADER), secret);
 }
 
 // Login-issued session token (see routes/api.js's handleLogin), signed with
