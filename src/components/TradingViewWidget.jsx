@@ -152,7 +152,7 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
   }, [symbol, interval, theme]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: height || '100%' }}>
+    <div style={{ position: 'relative', width: '100%', height: height || '100%', overflow: 'hidden' }}>
       <div id={containerId} ref={containerRef} style={{ width: '100%', height: '100%' }} />
       {(done.key !== chartKey || done.failed) && (
         <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', background: 'var(--chart)', color: 'var(--txt2)', fontSize: 12 }}>
