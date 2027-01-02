@@ -59,6 +59,7 @@ input { font: inherit; }
   .sc-page-split > * { flex: none; }
   .sc-stack { display: flex !important; flex-direction: column; min-width: 0; }
   .sc-tiles { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: 260px !important; overflow: visible !important; }
+  .sc-bt-trades { max-height: none !important; }
   .sc-chart { flex: none !important; height: 55dvh; }
   input, select { font-size: 16px !important; }
   .sc-ticker > div, .sc-ticker > div > div { flex-shrink: 0; white-space: nowrap; }
