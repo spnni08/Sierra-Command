@@ -104,11 +104,13 @@ function useTickerPrices() {
       const t0 = performance.now();
       const next = await fetchQuotes(TICKER_ROWS.map((r) => r.symbol));
       if (cancelled) return;
-      setLatencyMs(Math.round(performance.now() - t0));
+      const latency = Math.round(performance.now() - t0);
       // Only ask for the ETFs when needed: their source has a small daily quota.
       const etfs = TICKER_ROWS.filter((r) => r.fallback && !next[r.symbol]).map((r) => r.fallback.symbol);
       const etfQuotes = await fetchQuotes(etfs);
-      if (!cancelled) setQuotes({ ...next, ...etfQuotes });
+      if (cancelled) return;
+      setLatencyMs(latency);
+      setQuotes({ ...next, ...etfQuotes });
     }
 
     poll();

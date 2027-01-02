@@ -86,6 +86,14 @@ describe('getQuote', () => {
     expect((await getQuote('EURUSD', env, now)).source).toBe(source);
   });
 
+  it('retries within a minute when there is no price to show yet', async () => {
+    stubFetch({});
+    expect(await getQuote('SPX500', env, NOW)).toBeNull();
+    stubFetch({ 'api.twelvedata.com': { close: '723', previous_close: '730' } });
+    expect(await getQuote('SPX500', env, NOW + 30_000)).toBeNull();
+    expect(await getQuote('SPX500', env, NOW + MIN)).toMatchObject({ price: 723 });
+  });
+
   it('keeps the real index and the ETF apart', async () => {
     stubFetch({
       'api.twelvedata.com': { close: '723.09', previous_close: '723.41' },

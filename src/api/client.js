@@ -301,7 +301,9 @@ export async function fetchQuotes(symbols) {
   if (symbols.length === 0) return {};
   let quotes = {};
   try {
-    const res = await fetch(`${BASE_URL}/quotes?symbol=${encodeURIComponent(symbols.join(','))}`);
+    const res = await fetch(`${BASE_URL}/quotes?symbol=${encodeURIComponent(symbols.join(','))}`, {
+      signal: AbortSignal.timeout(15_000), // a hanging request must count as failed, too
+    });
     if (res.ok) quotes = (await res.json()).data?.quotes ?? {};
   } catch {
     // unreachable — handled below like a missing quote

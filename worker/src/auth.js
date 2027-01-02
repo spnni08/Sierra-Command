@@ -9,6 +9,8 @@
 //  - /health: uptime checks, no sensitive data
 //  - /coingecko, /twelvedata: read-only market-data proxies, no D1 access,
 //    already effectively public (same data CoinGecko/TwelveData serve directly)
+//  - /quotes: same kind of market data for the ticker, no D1 access; only
+//    answers a fixed symbol list and caches upstream calls
 //  - /wavescout: read-only proxy to the separate WAVESCOUT worker's public
 //    candle-check endpoint
 //  - /api/public: dedicated public read surface for the separate Ground

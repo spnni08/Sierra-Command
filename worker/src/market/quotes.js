@@ -121,13 +121,14 @@ async function writeCache(symbol, entry) {
 /**
  * Current quote, or null if there has never been one. A failed refresh returns
  * the last known quote marked stale and is not repeated before the TTL is over,
- * so an exhausted upstream is not hammered further.
+ * so an exhausted upstream is not hammered further (at most a minute if there
+ * is no known quote to show meanwhile).
  */
 export async function getQuote(symbol, env, now = Date.now()) {
   const config = QUOTES[symbol];
   const { ttl, sources } = (forexClosed(now) && config.closed) || config;
   const cached = await readCache(symbol);
-  if (cached && now - cached.checkedAt < ttl) return cached.quote;
+  if (cached && now < cached.retryAt) return cached.quote;
 
   let result = null;
   for (const source of sources) {
@@ -139,6 +140,6 @@ export async function getQuote(symbol, env, now = Date.now()) {
     }
   }
   if (!result && cached?.quote) result = { ...cached.quote, stale: true };
-  await writeCache(symbol, { checkedAt: now, quote: result });
+  await writeCache(symbol, { retryAt: now + (result ? ttl : Math.min(ttl, MINUTE_MS)), quote: result });
   return result;
 }
