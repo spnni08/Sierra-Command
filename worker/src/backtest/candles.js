@@ -1,7 +1,9 @@
-// Historical candle fetching for the backtest engine — calls CoinGecko /
-// Twelve Data directly (same pattern as simulation/execution-engine.js's
+// Historical candle fetching for the backtest engine — real 15m exchange
+// candles for the ICT strategies on crypto, otherwise CoinGecko / Twelve Data directly (same pattern as simulation/execution-engine.js's
 // fetchRawPrice: no internal HTTP round-trip through this Worker's own
 // /coingecko or /twelvedata routes).
+
+import { fetch15mRange } from '../market/exchangeCandles.js';
 
 const COINGECKO_API = 'https://api.coingecko.com/api/v3';
 const TWELVE_DATA_API = 'https://api.twelvedata.com';
@@ -228,6 +230,8 @@ async function fetchForexIndexCandles(symbol, startDate, endDate, env, interval 
 // fetchCryptoRealOhlcCandles's comment. Kept here (not in adapters.js) so
 // candles.js doesn't import adapters.js just to know this; adapters.js
 // stays the single source of truth for which strategy IDs exist at all.
+export const MAX_15M_DAYS = 30;
+
 export const REAL_OHLC_STRATEGY_IDS = new Set([
   // crypto_ict_smc needs real high/low for swing/BOS/CHoCH/OB/FVG geometry
   // (see backtest/ictSmcAdapter.js) — impossible on flat /market_chart OHLC.
@@ -263,6 +267,16 @@ export const INTRADAY_FOREX_STRATEGY_IDS = new Set(['ict_sweep_mss', 'ict_sweep_
 export async function fetchHistoricalCandles(symbol, startDate, endDate, env, strategyId) {
   const cls = assetClassFor(symbol);
   if (cls === 'crypto') {
+    // The ICT strategies are 15m strategies. Windows over 30 days keep the
+    // CoinGecko path (and its lock, see adapters.js): too many requests and
+    // too much CPU for one Worker call.
+    if (REAL_OHLC_STRATEGY_IDS.has(strategyId) && daysBetween(startDate, endDate) <= MAX_15M_DAYS) {
+      try {
+        return { candles: await fetch15mRange(symbol, startDate.getTime(), endDate.getTime()), timeframe: '15m' };
+      } catch (err) {
+        console.warn(`15m candles unavailable, falling back to CoinGecko: ${err.message}`);
+      }
+    }
     return REAL_OHLC_STRATEGY_IDS.has(strategyId)
       ? fetchCryptoRealOhlcCandles(symbol, startDate, endDate, env)
       : fetchCryptoCandles(symbol, startDate, endDate, env);

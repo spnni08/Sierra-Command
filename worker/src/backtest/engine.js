@@ -58,7 +58,7 @@ function exitCost(symbol, assetClass, rawPrice, direction) {
   return direction === 'long' ? rawPrice - half : rawPrice + half;
 }
 
-function initialFixedExit(entry, direction, exit) {
+export function initialFixedExit(entry, direction, exit) {
   const slDistance = entry * (exit.slPct / 100);
   const sl = direction === 'long' ? entry - slDistance : entry + slDistance;
   const tp = direction === 'long' ? entry + slDistance * exit.tp2RMultiple : entry - slDistance * exit.tp2RMultiple;
@@ -77,14 +77,28 @@ function initialSignalOrSltpExit(entry, direction, exit) {
   return { sl, tp };
 }
 
-function initialTrailingExit(entry, direction, exit, atrValue) {
+export function initialTrailingExit(entry, direction, exit, atrValue) {
   const rDistance = (atrValue || entry * 0.01) * exit.trailing.atrMult;
   const sl = direction === 'long' ? entry - rDistance : entry + rDistance;
   const tp = direction === 'long' ? entry + rDistance * exit.tp2RMultiple : entry - rDistance * exit.tp2RMultiple;
   return { sl, tp, rDistance };
 }
 
-const VOLUME = { BTCUSDT: 0.1, ETHUSDT: 1.0, SOLUSDT: 10, EURUSD: 1000, SPX500: 1, NAS100: 1 };
+export const VOLUME = { BTCUSDT: 0.1, ETHUSDT: 1.0, SOLUSDT: 10, EURUSD: 1000, SPX500: 1, NAS100: 1 };
+
+// Per-strategy thresholds from strategy_settings.params_json (see
+// worker/schema.sql, routes/api.js's putStrategySettings), passed as an
+// adapter's optional 2nd argument. Only ict_sweep_mss/_sl reads it.
+export async function loadAdapterSettings(strategyId, env) {
+  try {
+    const row = await env.DB.prepare('SELECT params_json FROM strategy_settings WHERE strategy_id = ?').bind(strategyId).first();
+    return row?.params_json ? JSON.parse(row.params_json) : {};
+  } catch {
+    // No column (pre-migration D1) or bad JSON — the adapter falls back to
+    // its own built-in defaults when settings are empty.
+    return {};
+  }
+}
 
 export async function runBacktest({ strategyId, symbol, start, end }, env) {
   const strategy = getStrategy(strategyId);
@@ -172,22 +186,7 @@ export async function runBacktest({ strategyId, symbol, start, end }, env) {
     };
   }
 
-  // Per-strategy configurable thresholds, read from strategy_settings.
-  // params_json (see worker/schema.sql, routes/api.js's putStrategySettings)
-  // and passed as an adapter's optional 2nd argument — every existing
-  // adapter builder only declares (candles) in its signature, so this extra
-  // argument is a silent no-op for all of them (purely additive). Only
-  // ict_sweep_mss/_sl currently reads it (backtest/ictSweepMssAdapter.js).
-  let adapterSettings = {};
-  try {
-    const settingsRow = await env.DB.prepare('SELECT params_json FROM strategy_settings WHERE strategy_id = ?')
-      .bind(strategyId)
-      .first();
-    if (settingsRow?.params_json) adapterSettings = JSON.parse(settingsRow.params_json);
-  } catch {
-    // No row, no column (pre-migration D1), or bad JSON — every adapter
-    // falls back to its own built-in defaults when settings are empty.
-  }
+  const adapterSettings = await loadAdapterSettings(strategyId, env);
 
   // An adapter is normally just signalAt(i, direction) (legacy shape, used
   // by every fixed/trailing-SL strategy). A strategy that opts into

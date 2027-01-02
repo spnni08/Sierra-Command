@@ -11,6 +11,7 @@ import { handleStatsRoute } from './routes/stats.js';
 import { handleWavescoutPriceRoute } from './routes/wavescout-price.js';
 import { withCors, handlePreflight } from './cors.js';
 import { checkOpenTrades } from './cron/checkOpenTrades.js';
+import { getForwardStatus, runForwardTests } from './forward/runForwardTests.js';
 import { isPublicPath, checkBearerToken, unauthorized } from './auth.js';
 
 export default {
@@ -49,7 +50,7 @@ export default {
     // otherwise have.
     try {
       if (url.pathname === '/health') {
-        response = Response.json({ status: 'ok', service: 'sierra-command-worker' });
+        response = await getHealth(env);
       } else if (url.pathname.startsWith('/binance')) {
         response = await handleBinanceRoute(request, url, env);
       } else if (url.pathname.startsWith('/oanda')) {
@@ -82,15 +83,33 @@ export default {
     return withCors(response, request, env);
   },
 
-  // Scheduled via wrangler.toml [triggers].crons — auto-closes open crypto
-  // (Binance) trades whose SL/TP has been hit. See src/cron/checkOpenTrades.js
-  // for why this is separate from checkOpenSimulatedTrades (OANDA-sim trades
-  // have their own manual/scheduled check and are never touched here).
+  // Scheduled via wrangler.toml [triggers].crons: first close crypto demo
+  // trades whose SL/TP was hit, then evaluate newly closed 15m bars for the
+  // forward tests (moves trailing stops, opens new demo trades).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(
-      checkOpenTrades(env).catch((err) => {
-        console.error('checkOpenTrades cron failed:', err);
-      })
-    );
+    ctx.waitUntil(runCron(env));
   },
 };
+
+async function runCron(env) {
+  for (const job of [checkOpenTrades, runForwardTests]) {
+    try {
+      const { errors } = await job(env);
+      if (errors.length > 0) console.error(`${job.name}: ${errors.join(' | ')}`);
+    } catch (err) {
+      console.error(`${job.name} cron failed:`, err);
+    }
+  }
+}
+
+// forward_tests shows the last evaluated 15m bar per market (UTC), so a
+// standstill like the one from 2026-11-06 is visible from outside.
+async function getHealth(env) {
+  let forwardTests = null;
+  try {
+    forwardTests = await getForwardStatus(env);
+  } catch {
+    // health must answer even without a database
+  }
+  return Response.json({ status: 'ok', service: 'sierra-command-worker', forward_tests: forwardTests });
+}

@@ -1,168 +1,133 @@
-// Auto-close for open crypto (Binance) trades once SL/TP is hit. Mirrors the
-// existing "fortlaufende Prüfung" pattern used for OANDA-simulated trades in
-// ../simulation/execution-engine.js's checkOpenSimulatedTrades — same
-// fetch-price-once-per-symbol / compare-against-SL-TP / close-and-log shape —
-// but reads prices from WAVESCOUT's candle-check proxy (routes/wavescout-price.js)
-// instead of Twelve Data, and only ever touches trades with
-// source IN ('binance_testnet','binance_live'), so real OANDA-simulated
-// trades (source = 'oanda_demo_simulated', already handled by
-// checkOpenSimulatedTrades / POST /simulation/oanda/check) are never
-// double-processed here.
+// Auto-close for open crypto demo trades once SL/TP is hit. Walks the real
+// exchange candles (../market/exchangeCandles.js) since the trade was last
+// checked, bar by bar, so a wick between two cron runs and a longer outage
+// are both caught, and a close gets the time it really happened. Only touches
+// source IN ('binance_testnet','binance_live'); OANDA-simulated trades have
+// their own check in ../simulation/execution-engine.js.
 //
-// Trailing-SL trades (exit_mode = 'trailing'): this codebase does not yet
-// have a live trailing-anchor recompute engine (see routes/webhook.js's
-// comment on `computeBracket` — a trailing trade's SL is bootstrapped at
-// open time and is "expected to move" by a later step that doesn't exist
-// yet). Until that lands, the trades.sl column is the only persisted stop
-// level for a trailing trade, so it is treated as the *currently active*
-// stop and compared exactly like a fixed SL — the only difference is the
-// activity_log / result `reason` distinguishes a trailing-stop hit
-// ('trailing_stop') from a fixed SL hit ('sl'), so nothing conflates the two
-// once real trailing-anchor updates start writing to `sl`.
+// Trailing-SL trades: trades.sl stays the INITIAL stop (statistics and the
+// daily loss limit compute R from it); trades.current_sl is the trailed stop,
+// moved on every closed 15m bar by ../forward/runForwardTests.js.
+// trades.checked_until marks how far a trade has been checked, so a moved stop
+// is never applied to bars from before the move.
+import { fetchCandlesSince, marketSymbol } from '../market/exchangeCandles.js';
 
 const CRYPTO_SOURCES = ['binance_testnet', 'binance_live'];
 
-function nowSql() {
-  return new Date().toISOString().replace('T', ' ').slice(0, 19);
+export function toSql(epochMs) {
+  return new Date(epochMs).toISOString().replace('T', ' ').slice(0, 19);
+}
+
+export function fromSql(sql) {
+  return Date.parse(`${sql.replace(' ', 'T')}Z`);
 }
 
 function makeId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function pnlFor(direction, entry, exit, volume) {
+export function pnlFor(direction, entry, exit, volume) {
   const diff = direction === 'long' ? exit - entry : entry - exit;
   return diff * volume;
 }
 
 /**
- * Determine whether a trade's SL or TP has been hit at the given current
- * price, honoring long/short direction:
- *   long:  SL triggers on price <= sl,  TP triggers on price >= tp
- *   short: SL triggers on price >= sl,  TP triggers on price <= tp
- * Trailing (exit_mode='trailing') trades use the same comparison against
- * their currently-persisted `sl` — see module comment above.
+ * First SL/TP hit in `candles` (oldest first), or null. If one bar touches
+ * both, the SL counts — the order inside a bar is unknown, so assume the worse
+ * one. A bar that opens beyond the stop fills at its (worse) open.
  */
-export function evaluateExit(trade, price) {
-  if (!Number.isFinite(price)) return null;
-
+export function findExit(trade, candles) {
   const isLong = trade.direction === 'long';
-  const hitSl =
-    trade.sl != null && (isLong ? price <= trade.sl : price >= trade.sl);
-  const hitTp =
-    trade.tp != null && (isLong ? price >= trade.tp : price <= trade.tp);
-
-  if (!hitSl && !hitTp) return null;
-
-  // SL takes priority if both are somehow touched in the same check (e.g. a
-  // large gap) — conservative: assume the worse outcome was hit first.
-  if (hitSl) {
-    const reason = trade.exit_mode === 'trailing' ? 'trailing_stop' : 'sl';
-    return { reason, fillPrice: trade.sl };
+  const sl = trade.current_sl ?? trade.sl;
+  for (const c of candles) {
+    if (sl != null && (isLong ? c.low <= sl : c.high >= sl)) {
+      return {
+        reason: trade.exit_mode === 'trailing' ? 'trailing_stop' : 'sl',
+        fillPrice: isLong ? Math.min(c.open, sl) : Math.max(c.open, sl),
+        candle: c,
+      };
+    }
+    if (trade.tp != null && (isLong ? c.high >= trade.tp : c.low <= trade.tp)) {
+      return { reason: 'tp', fillPrice: trade.tp, candle: c };
+    }
   }
-  return { reason: 'tp', fillPrice: trade.tp };
+  return null;
 }
 
-/**
- * Fetches the latest candle-check price for `symbol` via the WAVESCOUT proxy
- * route's own upstream (routes/wavescout-price.js hits
- * `${WAVESCOUT_API_URL}/api/candle-check/latest?symbol=...`) — called
- * directly here rather than via an HTTP round-trip to our own worker, since
- * this runs from a scheduled event with no incoming Request/Response cycle.
- * Returns null (not a throw) on any failure so one bad symbol doesn't abort
- * the whole check.
- */
-export async function fetchLatestCryptoPrice(symbol, env) {
-  if (!env.WAVESCOUT_API_URL) return null;
-
-  const upstream = new URL('/api/candle-check/latest', env.WAVESCOUT_API_URL);
-  upstream.searchParams.set('symbol', symbol);
-
-  let res;
-  try {
-    res = await fetch(upstream.toString());
-  } catch {
-    return null;
-  }
-  if (!res.ok) return null;
-
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    return null;
-  }
-
-  // candle-check/latest's shape (per wavescout-price.js): a `candles` array
-  // of OHLC bars; take the close of the most recent one.
-  const candles = data?.candles;
-  if (!Array.isArray(candles) || candles.length === 0) return null;
-  const last = candles[candles.length - 1];
-  const price = Number(last?.close ?? last?.c);
-  return Number.isFinite(price) ? price : null;
-}
-
-async function logActivity(env, message, relatedTradeId) {
+async function logActivity(env, message, relatedTradeId, timestamp) {
   await env.DB.prepare(
     `INSERT INTO activity_log (id, source, message, timestamp, related_trade_id) VALUES (?, ?, ?, ?, ?)`
   )
-    .bind(makeId('log'), 'binance', message, nowSql(), relatedTradeId)
+    .bind(makeId('log'), 'binance', message, timestamp, relatedTradeId)
     .run();
 }
 
 /**
- * The crypto counterpart to checkOpenSimulatedTrades: loads every open
- * Binance trade grouped by symbol, fetches each symbol's latest
- * candle-check price once, and closes any trade whose SL/TP (fixed or
- * trailing) has been hit — updating status/pnl/closed_at and writing a
- * matching activity_log row. Meant to be invoked from the scheduled handler
- * (see wrangler.toml [triggers]) and, for tests/manual runs, directly.
+ * Checks every open crypto trade and closes the ones whose SL/TP was hit.
+ * Invoked by the scheduled handler (wrangler.toml [triggers]) and by
+ * POST /simulation/crypto/check. A symbol without market data is skipped and
+ * reported in `errors`; its trades are caught up on the next run.
  */
-export async function checkOpenTrades(env) {
+export async function checkOpenTrades(env, now = Date.now()) {
   const { results: openTrades } = await env.DB.prepare(
     `SELECT * FROM trades WHERE status = 'open' AND source IN (${CRYPTO_SOURCES.map(() => '?').join(',')})`
   )
     .bind(...CRYPTO_SOURCES)
     .all();
 
-  const closed = [];
-  const priceCache = new Map();
-
+  // One request per symbol, reaching back to its least recently checked trade.
+  const bySymbol = new Map();
   for (const trade of openTrades) {
-    let price = priceCache.get(trade.symbol);
-    if (price === undefined) {
-      price = await fetchLatestCryptoPrice(trade.symbol, env);
-      priceCache.set(trade.symbol, price);
-    }
-    if (price == null) continue; // no price this cycle — leave open, retry next run
-
-    const hit = evaluateExit(trade, price);
-    if (!hit) continue;
-
-    const pnl = pnlFor(trade.direction, trade.entry, hit.fillPrice, trade.volume);
-    const closedAt = nowSql();
-
-    await env.DB.prepare(
-      `UPDATE trades SET status = 'closed', pnl = ?, closed_at = ? WHERE id = ?`
-    )
-      .bind(pnl, closedAt, trade.id)
-      .run();
-
-    const reasonLabel = hit.reason === 'tp' ? 'TP' : hit.reason === 'trailing_stop' ? 'Trailing-SL' : 'SL';
-    await logActivity(
-      env,
-      `Auto-close ${trade.symbol} ${trade.direction.toUpperCase()} ${trade.id}: ${reasonLabel} hit @ ${hit.fillPrice} (pnl ${pnl.toFixed(4)})`,
-      trade.id
-    );
-
-    closed.push({
-      id: trade.id,
-      symbol: trade.symbol,
-      reason: hit.reason,
-      fillPrice: hit.fillPrice,
-      pnl,
-    });
+    const symbol = marketSymbol(trade.symbol);
+    if (!symbol) continue; // no market data for this instrument
+    const since = fromSql(trade.checked_until ?? trade.opened_at);
+    const group = bySymbol.get(symbol) ?? { since, trades: [] };
+    group.since = Math.min(group.since, since);
+    group.trades.push({ trade, since });
+    bySymbol.set(symbol, group);
   }
 
-  return { checked: openTrades.length, closed };
+  const closed = [];
+  const errors = [];
+  for (const [symbol, { since: groupSince, trades }] of bySymbol) {
+    let market;
+    try {
+      market = await fetchCandlesSince(symbol, groupSince, now);
+    } catch (err) {
+      errors.push(err.message);
+      continue;
+    }
+    const { candles, barMs } = market;
+    const checkedUntil = candles.at(-1).timestamp + barMs;
+
+    for (const { trade, since } of trades) {
+      // The bar a trade was opened in is skipped: part of it lies before the entry.
+      const hit = findExit(trade, candles.filter((c) => c.timestamp >= since));
+      if (!hit) {
+        if (checkedUntil > since) {
+          await env.DB.prepare(`UPDATE trades SET checked_until = ? WHERE id = ? AND status = 'open'`)
+            .bind(toSql(checkedUntil), trade.id)
+            .run();
+        }
+        continue;
+      }
+
+      const pnl = pnlFor(trade.direction, trade.entry, hit.fillPrice, trade.volume);
+      const closedAt = toSql(hit.candle.timestamp + barMs);
+      await env.DB.prepare(`UPDATE trades SET status = 'closed', pnl = ?, closed_at = ? WHERE id = ? AND status = 'open'`)
+        .bind(pnl, closedAt, trade.id)
+        .run();
+
+      const reasonLabel = hit.reason === 'tp' ? 'TP' : hit.reason === 'trailing_stop' ? 'Trailing-SL' : 'SL';
+      await logActivity(
+        env,
+        `Auto-close ${trade.symbol} ${trade.direction.toUpperCase()} ${trade.id}: ${reasonLabel} hit @ ${hit.fillPrice} (pnl ${pnl.toFixed(4)})`,
+        trade.id,
+        closedAt
+      );
+      closed.push({ id: trade.id, symbol: trade.symbol, reason: hit.reason, fillPrice: hit.fillPrice, pnl, closedAt });
+    }
+  }
+
+  return { checked: openTrades.length, closed, errors };
 }

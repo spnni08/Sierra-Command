@@ -30,10 +30,10 @@ export const ADAPTER_WARMUP_BARS = {
 // for the actual mechanism this describes) — not enforced by the engine or
 // read by the frontend.
 export const ADAPTER_METADATA = {
-  crypto_ict_smc: { maxWindowDays: 30, note: 'locked above 30 days: longer windows come back from CoinGecko /ohlc as 4-day bars (see ADAPTER_CONSTRAINTS). days=1 (30m, ~48 bars) barely clears the 45-bar warmup.' },
+  crypto_ict_smc: { maxWindowDays: 30, note: 'real 15m exchange candles; locked above 30 days, where CoinGecko /ohlc only has 4-day bars (see ADAPTER_CONSTRAINTS).' },
   crypto_ict_smc_sl: { maxWindowDays: 30, note: 'locked above 30 days (see crypto_ict_smc). Trailing exit is the generic ATR trail, not the swing-point anchor.' },
-  ict_sweep_mss: { maxWindowDays: 365, note: 'crypto candles here are CoinGecko /ohlc (4h bars up to 30 days, else 4-day bars) — the strategy\'s nominal 15m timeframe is not obtainable for BTC/ETH/SOL from this worker\'s data sources; see ICT_SWEEP_MSS_CAVEAT. Forex/index (EURUSD, SPX500, NAS100) backtests DO run on real Twelve Data 15m candles.' },
-  ict_sweep_mss_sl: { maxWindowDays: 365, note: 'crypto candles here are CoinGecko /ohlc (4h bars up to 30 days, else 4-day bars) — the strategy\'s nominal 15m timeframe is not obtainable for BTC/ETH/SOL from this worker\'s data sources; see ICT_SWEEP_MSS_CAVEAT. Forex/index (EURUSD, SPX500, NAS100) backtests DO run on real Twelve Data 15m candles.' },
+  ict_sweep_mss: { maxWindowDays: 365, note: 'real 15m candles: exchange data for crypto up to 30 days (longer windows: CoinGecko 4-day bars), Twelve Data for EURUSD/SPX500/NAS100.' },
+  ict_sweep_mss_sl: { maxWindowDays: 365, note: 'real 15m candles: exchange data for crypto up to 30 days (longer windows: CoinGecko 4-day bars), Twelve Data for EURUSD/SPX500/NAS100.' },
 };
 
 // Hard limits for strategies whose rules only make sense on certain candle
@@ -41,13 +41,13 @@ export const ADAPTER_METADATA = {
 // of producing numbers that look real but test a different strategy (no
 // interpolation, no resampling to fake a finer series).
 //   timeframes: candle intervals fetchHistoricalCandles may return
-//     ('30m' | '4h' | '4d' for CoinGecko /ohlc — see candles.js).
+//     ('15m' exchange candles; '30m' | '4h' | '4d' for CoinGecko /ohlc — see candles.js).
 //   assetClasses: assetClassFor() values the strategy may run on.
 const ICT_SMC_CONSTRAINT = {
   assetClasses: ['crypto'],
-  timeframes: ['30m', '4h'],
+  timeframes: ['15m', '30m', '4h'],
   reason:
-    'ICT/SMC swing structure (5-left/5-right fractals, 20-bar retest window) is an intraday concept. CoinGecko /ohlc only returns 4h bars for windows up to 30 days (30m for 1 day); every longer window (31-365 days) is delivered as 4-DAY bars, where one swing spans 44 days and ATR(14) needs 56 days — that would test a different strategy, so those windows are locked. Pick a window of 30 days or less.',
+    'ICT/SMC swing structure (5-left/5-right fractals, 20-bar retest window) is an intraday concept. Real 15m candles are only loaded for windows up to 30 days; every longer window (31-365 days) comes from CoinGecko as 4-DAY bars, where one swing spans 44 days and ATR(14) needs 56 days — that would test a different strategy, so those windows are locked. Pick a window of 30 days or less.',
 };
 export const ADAPTER_CONSTRAINTS = {
   crypto_ict_smc: ICT_SMC_CONSTRAINT,
@@ -86,12 +86,12 @@ export const ADAPTERS = {
 // backtest response (see engine.js) so results aren't mistaken for
 // full-fidelity ones.
 const ICT_SMC_CAVEAT =
-  'Entry rules ported 1:1 from crypto_ict_smc.pine (swing 5/5, BOS/CHoCH on close, FVG >=0.3xATR, order block 1.5xATR, 20-bar BOS->zone retest, >=2 confirmations). Simplifications: (1) the SMT-divergence confirmation needs a second aligned symbol and is not available, so every entry needs BOS/CHoCH AND an order-block hit — stricter than live, expect fewer trades; (2) the live strategy runs on 15m, CoinGecko only delivers 4h bars (windows <=30 days; 30m for 1 day) — windows over 30 days would be 4-day bars and are locked; (3) crypto symbols only. Liquidity sweep / equilibrium / HTF zone type are payload telemetry in Pine and not entry gates, so they are not part of the backtest. ATR uses this engine\'s Wilder seed (one bar later than TradingView\'s) and pivot ties are strict (equal highs/lows are no swing).';
+  'Entry rules ported 1:1 from crypto_ict_smc.pine (swing 5/5, BOS/CHoCH on close, FVG >=0.3xATR, order block 1.5xATR, 20-bar BOS->zone retest, >=2 confirmations). Simplifications: (1) the SMT-divergence confirmation needs a second aligned symbol and is not available, so every entry needs BOS/CHoCH AND an order-block hit — stricter than live, expect fewer trades; (2) runs on the live timeframe 15m (Coinbase BTC/ETH/SOL vs. USD, windows up to 30 days); only if that source fails does it fall back to coarser CoinGecko 4h bars, see the candle size of the run; (3) crypto symbols only. Liquidity sweep / equilibrium / HTF zone type are payload telemetry in Pine and not entry gates, so they are not part of the backtest. ATR uses this engine\'s Wilder seed (one bar later than TradingView\'s) and pivot ties are strict (equal highs/lows are no swing).';
 const ICT_SMC_SL_CAVEAT =
   ICT_SMC_CAVEAT +
   ' TRAILING SL NOT FAITHFUL: the strategy declares a swing-point anchor (last HL/LH), but the engine\'s trailing mode only ratchets a generic ATR(14)x1.5 stop from the close and never reads the anchor — so this (SL) variant tests the entry rules with a different exit than the one intended. Do not read its result as the final ICT/SMC (SL) performance.';
 const ICT_SWEEP_MSS_CAVEAT =
-  'Timeframe: this strategy\'s intended default is 15m, but neither of this worker\'s crypto data sources can provide it for BTC/ETH/SOL — CoinGecko\'s free /ohlc never goes finer than 4h (and only for windows <=30 days; longer windows fall back to 4-day bars), and Binance (the only other candidate source) is blocked in this deployment (Futures Testnet: confirmed 403 from CloudFront\'s WAF; mainnet klines: confirmed 451 from this project\'s network path). Crypto backtests for this strategy therefore run on CoinGecko /ohlc\'s coarsest-available real O/H/L/C instead. Forex/index (EURUSD, SPX500, NAS100) backtests DO run on genuine Twelve Data 15m candles — see candles.js\'s fetchForexIndexCandles. The optional HTF bias filter (default OFF) is a same-series in-memory resample (grouping this run\'s own bars into ~4h buckets and reading an EMA(10) slope), not a second live 4h feed — see ictSweepMssAdapter.js\'s computeHtfBiasAt.';
+  'Crypto runs on real 15m candles (Coinbase, vs. USD) for windows up to 30 days; only if that source fails does it fall back to CoinGecko\'s coarser 4h bars, see the candle size of the run. Longer windows use 4-day bars and say little about this 15m strategy. EURUSD, SPX500 and NAS100 run on Twelve Data 15m candles. The optional HTF bias filter (default OFF) is a same-series in-memory resample, not a second live 4h feed — see ictSweepMssAdapter.js\'s computeHtfBiasAt.';
 export const PARTIAL_ADAPTERS = {
   crypto_ict_smc: ICT_SMC_CAVEAT,
   crypto_ict_smc_sl: ICT_SMC_SL_CAVEAT,

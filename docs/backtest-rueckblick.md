@@ -28,7 +28,7 @@ Nicht dabei: `ict_mtf_discretionary` (KI-Entscheidungen lassen sich nicht nachsp
 - Ein Trade zählt zu dem Tag (Berliner Zeit), an dem er geschlossen wurde. Offene Trades zählen noch nicht.
 - Trifft eine Kerze Stop und Ziel, zählt der Stop.
 - Werte aus `strategy_settings` in D1 kennt der Lauf nicht, er nutzt die Standardwerte im Code.
-- Der Backtest in Sierra Command selbst (`POST /backtest/run`) rechnet mit gröberen CoinGecko-Kerzen und kommt deshalb auf andere Zahlen.
+- Der Backtest in Sierra Command selbst (`POST /backtest/run`) rechnet nur die letzten 30 Tage, auf 15-min-Kerzen von Coinbase und mit Spot-Gebühren (0,1 % je Seite), und kommt deshalb auf andere Zahlen.
 
 Neue Strategie: in `STRATEGIES` in `build-report.mjs` eintragen. Sie braucht einen Adapter in `worker/src/backtest/adapters.js`.
 
