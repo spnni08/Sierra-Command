@@ -140,26 +140,19 @@ export function fetchBacktestRuns(strategyId) {
   return getJson(`/api/backtest-runs${qs}`);
 }
 
-// { strategy_id, logic_hash, updated_at, last_invalidated_at }[] — used to
-// tell "this strategy's backtest_runs were just wiped because its adapter
-// logic changed" apart from "never backtested at all" (last_invalidated_at
-// is null in the latter case). See worker/schema.sql's
-// strategy_logic_versions comment.
-export function fetchStrategyLogicVersions() {
-  return getJson('/api/strategy-logic-versions');
-}
-
 // Unlike getJson, a non-2xx response here is not necessarily a transport
 // failure — /backtest/run returns structured 400s for known conditions
 // (no_indicator_adapter, candle_fetch_failed, insufficient_candle_history)
 // that the UI needs to render as specific messages, not a generic "worker
 // unreachable" error. So this always resolves with the parsed body and lets
 // the caller branch on `body.error` vs `body.data`.
-export async function runBacktest(strategyId, symbol, start, end) {
+// options: { capital, risk_pct, fee_pct, slippage_pct }, limits in
+// worker/src/backtest/engine.js (RUN_OPTIONS).
+export async function runBacktest(strategyId, symbol, { start, end, options }) {
   const res = await fetch(`${BASE_URL}/backtest/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ strategy_id: strategyId, symbol, start, end }),
+    body: JSON.stringify({ strategy_id: strategyId, symbol, start, end, options }),
   });
   if (res.status === 401) handleUnauthorized('/backtest/run');
   let body;
