@@ -314,11 +314,11 @@ export default function Header({ page, setPage }) {
         </div>
       </div>
 
-      <div className="sc-ticker" style={{ display: 'flex', whiteSpace: 'nowrap', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
+      <div className="sc-ticker" style={{ display: 'flex', whiteSpace: 'nowrap', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
           <div style={{ padding: '0 10px', color: 'var(--txt3)', letterSpacing: '0.08em', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>MÄRKTE</div>
           {ticker.map(t => (
-            <div key={t.key} title={t.title} style={{ flexShrink: 0, padding: '0 11px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
+            <div key={t.key} title={t.title} style={{ flexShrink: 0, padding: '0 9px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
               <span style={{ color: 'var(--txt2)' }}>{t.sym}</span>{' '}
               <span style={{ color: 'var(--txt)' }}>{t.price}</span>{' '}
               <span style={{ color: 'var(--txt3)' }}>{t.chg}</span>
@@ -329,13 +329,13 @@ export default function Header({ page, setPage }) {
         <div style={{ flex: 1 }} />
         {/* Sticky: must stay visible when outage notes make the ticker wider than the screen. */}
         <div className="sc-ticker-status" style={{ display: 'flex', alignItems: 'center', height: '100%', borderLeft: '1px solid var(--line)', background: 'var(--panel2)', right: 0 }}>
-          <div title={engine.title} style={{ padding: '0 11px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
-          <div title={feed.title} style={{ padding: '0 11px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
+          <div title={engine.title} style={{ padding: '0 9px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
+          <div title={feed.title} style={{ padding: '0 9px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
           {/* Real round-trip time of the ticker's own price poll (see
               useTickerPrices) — was a static "12 ms" mockup value before;
               TICKS/S was removed outright rather than faked, since this app
               polls REST endpoints and has no actual tick feed to count. */}
-          <div style={{ padding: '0 11px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>LATENZ <span style={{ color: 'var(--txt)' }}>{latencyLabel}</span></div>
+          <div style={{ padding: '0 9px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>LATENZ <span style={{ color: 'var(--txt)' }}>{latencyLabel}</span></div>
         </div>
       </div>
     </>

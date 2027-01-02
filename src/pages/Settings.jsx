@@ -159,14 +159,14 @@ export default function Settings() {
               <div key={i} style={{
                 width: 32, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontFamily: "'IBM Plex Mono',monospace", fontSize: 20,
-                background: 'var(--panel3)', border: `1px solid ${pinError ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
+                background: 'var(--panel3)', border: `1px solid ${pinError ? 'var(--neg)' : 'var(--line2)'}`, color: 'var(--txt)',
               }}>
                 {pinValue[i] ? '•' : ''}
               </div>
             ))}
           </div>
 
-          {pinError && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--acc)' }}>Falscher PIN</div>}
+          {pinError && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--neg)' }}>Falscher PIN</div>}
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6, width: '100%' }}>
             {['1','2','3','4','5','6','7','8','9'].map(d => (

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { AccountProvider } from './context/AccountProvider';
 import TradeNotificationsProvider from './context/TradeNotificationsProvider';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -78,7 +79,9 @@ export default function App() {
   return (
     <LoginGate>
       <AppProvider>
-        <Shell />
+        <AccountProvider>
+          <Shell />
+        </AccountProvider>
       </AppProvider>
     </LoginGate>
   );

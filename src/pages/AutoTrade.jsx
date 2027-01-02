@@ -70,7 +70,7 @@ function toCardStrategy(row) {
     sessionIdx: sessionIdxFromFilter(settings.session_filter),
     corr: settings.correlation_limit ?? 0.8,
     newsIdx: newsIdxFromThreshold(settings.news_filter_threshold),
-    factors: factorCount ? `${factorCount}/7` : '—',
+    factors: factorCount,
   };
 }
 
@@ -86,7 +86,7 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
         <div style={{ fontWeight: 700, fontSize: 13, letterSpacing: '0.03em' }}>{st.name}</div>
         <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)' }}>{st.market}</div>
         <div style={{ flex: 1 }} />
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>Faktor {st.factors}</div>
+        {st.factors > 0 && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>{st.factors} von 7 Faktoren</div>}
       </div>
 
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -109,7 +109,7 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
           diese Regeln später doch noch gebaut werden. */}
       <div
         title="Noch nicht aktiv — wird derzeit von keiner Risiko-Regel ausgewertet"
-        style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, opacity: 0.4 }}
+        style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, opacity: 0.7 }}
       >
         <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <div style={{ flex: 1, color: 'var(--txt2)' }}>Korrelationsgrenze (ρ) · noch nicht aktiv</div><div>{Number(st.corr ?? 0.8).toFixed(2)}</div>
@@ -119,7 +119,7 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
 
       <div
         title="Noch nicht aktiv — wird derzeit von keiner Risiko-Regel ausgewertet"
-        style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, opacity: 0.4 }}
+        style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, opacity: 0.7 }}
       >
         <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 12 }}>News-Filter-Schwelle · noch nicht aktiv</div>
         <button onClick={onNews} disabled style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '3px 9px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)', cursor: 'not-allowed' }}>{NEWSLV[st.newsIdx]}</button>

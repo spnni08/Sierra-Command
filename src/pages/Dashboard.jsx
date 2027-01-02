@@ -1,15 +1,17 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchTrades, fetchStrategies, fetchBacktestRuns, fetchPnlCalendar } from '../api/client';
+import { useAccount } from '../context/AccountProvider';
+import { fetchTrades, fetchStrategies, fetchBacktestRuns, fetchPnlCalendar, fetchStrategyStats } from '../api/client';
 import { berlinDateParts } from '../lib/berlinDay';
-import { fmtUsd } from '../lib/pnlFormat';
+import { fmtUsd, pnlDisplay } from '../lib/pnlFormat';
 import { parseDbTimestamp, fmtBerlinShort, fmtBerlinDate } from '../lib/dbTime';
 import { byClosedAtDesc } from '../lib/trades';
 import { useFetch } from '../api/useFetch';
 import PnlChart from '../components/PnlChart';
 import StatusPanel from '../api/StatusPanel';
-import { StrategyStatsHeaderRow, StrategyStatsRow } from '../components/StrategyStatsTable';
+import { StrategyStatsTable } from '../components/StrategyStatsTable';
 import { groupIdeas } from '../lib/ideas';
+import { fmtInt, fmtR, fmtPct as fmtStatPct } from '../lib/statsFormat';
 
 function fmtNum(v, dec = 2) {
   if (v === null || v === undefined) return '—';
@@ -20,25 +22,47 @@ function fmtPct(v) {
   return (v * 100).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 }
 
-// Per-strategy stats are joined from strategies + their latest backtest_runs
-// row — the fields actually available today (profit factor, Sharpe, max
-// drawdown, win rate). trades.signal_id isn't populated in the current seed
-// data, so there's no real per-strategy trade linkage yet to derive trade
-// count/live PnL from; that's a later step once real signal->trade linkage
-// exists.
-export function toStrategyStatRow(strategy, backtestRuns) {
-  const runs = backtestRuns.filter(r => r.strategy_id === strategy.id);
-  const latest = runs[0] || null;
+// Backtest mode: figures of the strategy's latest run, or null without one.
+function toBacktestStatRow(strategy, backtestRuns) {
+  const latest = backtestRuns.find(r => r.strategy_id === strategy.id);
   return {
     id: strategy.id,
     name: strategy.name,
     active: strategy.active,
-    symbol: latest?.symbol ?? '—',
-    profitFactor: latest ? fmtNum(latest.profit_factor) : '—',
-    sharpe: latest ? fmtNum(latest.sharpe) : '—',
-    maxDrawdown: latest ? '−' + fmtPct(Math.abs(latest.max_drawdown)) : '—',
-    winrate: latest && latest.win_rate != null ? fmtPct(latest.win_rate) : '—',
+    cells: latest && [
+      latest.symbol,
+      fmtInt(latest.trade_count),
+      fmtStatPct(latest.win_rate),
+      fmtNum(latest.profit_factor),
+      latest.max_drawdown == null ? '–' : { text: '−' + fmtStatPct(Math.abs(latest.max_drawdown)), color: latest.max_drawdown ? 'var(--neg)' : undefined },
+    ],
   };
+}
+
+// Live/demo mode: figures over all closed demo trades, same source as Auswertung.
+function toDemoStatRow(row) {
+  return {
+    id: row.strategyId,
+    name: row.name,
+    active: row.active,
+    cells: row.tradeCount > 0 && [
+      fmtInt(row.openCount),
+      fmtInt(row.tradeCount),
+      fmtStatPct(row.winRate),
+      fmtR(row.expectancyR),
+      fmtR(row.pnlTotalR),
+    ],
+  };
+}
+
+// Why a value is missing: still loading, not reachable, or really none.
+function missingNote(q, none) {
+  return q.loading ? 'Lade Daten…' : q.error ? 'Nicht abrufbar' : none;
+}
+
+// '2027-01-02…' -> '02.01.2027'
+function fmtDay(ts) {
+  return String(ts).slice(0, 10).split('-').reverse().join('.');
 }
 
 function fmtHours(openedAt, closedAt) {
@@ -56,15 +80,15 @@ function normalizeSymbol(sym) {
 }
 
 function toClosedRow(t) {
-  const neg = (t.pnl ?? 0) < 0;
+  const pnl = pnlDisplay(t.pnl);
   return {
     time: fmtBerlinShort(t.closed_at),
     symbol: normalizeSymbol(t.symbol),
     dir: t.direction === 'long' ? 'LONG' : 'SHORT',
     strategy: t.strategy_name || '—',
     duration: fmtHours(t.opened_at, t.closed_at || t.opened_at),
-    pnl: fmtUsd(t.pnl),
-    neg,
+    pnl: pnl.text,
+    pnlColor: pnl.color,
   };
 }
 
@@ -93,6 +117,7 @@ function segBtn(active) {
 
 export default function Dashboard({ goAutoSettings, goLog }) {
   const { dense } = useApp();
+  const account = useAccount();
   const [dashMode, setDashMode] = useState('live');
   const isBacktest = dashMode === 'backtest';
 
@@ -132,11 +157,15 @@ export default function Dashboard({ goAutoSettings, goLog }) {
     []
   );
   const strategyStatsQ = useFetch(loadStrategyStats, [loadStrategyStats], { pollMs: 30_000 });
+  const loadDemoStats = useCallback(() => fetchStrategyStats({ source: 'demo', range: 'all' }), []);
+  const demoStatsQ = useFetch(loadDemoStats, [loadDemoStats], { pollMs: 60_000 });
+  const statsQ = isBacktest ? strategyStatsQ : demoStatsQ;
+  const strategies = strategyStatsQ.data?.[0] ?? [];
   const strategyStats = useMemo(() => {
-    if (!strategyStatsQ.data) return [];
-    const [strategies, backtestRuns] = strategyStatsQ.data;
-    return strategies.map(s => toStrategyStatRow(s, backtestRuns));
-  }, [strategyStatsQ.data]);
+    if (!isBacktest) return (demoStatsQ.data?.rows ?? []).map(toDemoStatRow);
+    const [list, runs] = strategyStatsQ.data ?? [[], []];
+    return list.map(row => toBacktestStatRow(row, runs));
+  }, [isBacktest, demoStatsQ.data, strategyStatsQ.data]);
   // /api/backtest-runs is ordered by created_at DESC (see routes/api.js), so
   // [1] (index 0 is [strategies, backtestRuns]) index 1's first entry is the
   // single most recent real backtest run across ANY strategy — used as the
@@ -170,47 +199,43 @@ export default function Dashboard({ goAutoSettings, goLog }) {
     return totals;
   }, [pnlCalendarQ.data]);
 
-  // Kontostand/Margin/"Offenes Risiko" have no real source at all — the
-  // schema has no accounts/balance/margin table (see worker/schema.sql),
-  // and open trades carry no live mark-to-market price to size risk against.
-  // Shown as explicit "keine Datenquelle" placeholders rather than inventing
-  // a number, per the same standard the backtest adapters used.
+  const run = latestBacktestRun;
+  const noRun = missingNote(strategyStatsQ, 'Noch kein Backtest gespeichert');
   const kpis = isBacktest
     ? [
-        { label: 'Endkapital (Backtest)', val: '—', sub: 'Nicht in backtest_runs gespeichert (nur Kennzahlen, kein Kapitalverlauf)' },
-        { label: 'Nettogewinn (Backtest)', val: '—', sub: 'Nicht in backtest_runs gespeichert' },
         {
           label: 'Trefferquote (Backtest)',
-          val: latestBacktestRun ? fmtPct(latestBacktestRun.win_rate) : '—',
-          sub: latestBacktestRun
-            ? `${latestBacktestRun.strategy_id} · ${latestBacktestRun.symbol} · ${latestBacktestRun.trade_count ?? '—'} Trades`
-            : 'Noch keine Backtest-Daten',
+          val: run ? fmtPct(run.win_rate) : '—',
+          sub: run ? `${strategies.find(s => s.id === run.strategy_id)?.name ?? run.strategy_id} · ${run.symbol}` : noRun,
         },
+        { label: 'Profit-Faktor (Backtest)', val: run ? fmtNum(run.profit_factor) : '—', sub: run ? 'Gewinne geteilt durch Verluste, über 1 ist ein Plus' : noRun },
+        { label: 'Trades (Backtest)', val: run ? fmtInt(run.trade_count) : '—', sub: run ? `Zeitraum ${fmtDay(run.timeframe_start)} bis ${fmtDay(run.timeframe_end)}` : noRun },
         {
           label: 'Max. Drawdown (letzter Lauf)',
-          val: latestBacktestRun?.max_drawdown != null ? '−' + fmtPct(Math.abs(latestBacktestRun.max_drawdown)) : '—',
-          sub: latestBacktestRun ? `Lauf vom ${fmtBerlinDate(latestBacktestRun.created_at)}` : 'Noch keine Backtest-Daten',
-          accent: true,
+          val: run?.max_drawdown != null ? '−' + fmtPct(Math.abs(run.max_drawdown)) : '—',
+          sub: run ? `Lauf vom ${fmtBerlinDate(run.created_at)}` : noRun,
+          color: run?.max_drawdown ? 'var(--neg)' : undefined,
         },
       ]
     : [
-        { label: 'Kontostand', val: '—', sub: 'Keine Konto-/Margin-Datenquelle vorhanden' },
+        { label: 'Demo-Konto', val: account.demoAccount, sub: 'Fester Betrag für die Positionsgrößen, kein echter Kontostand' },
         {
           label: 'Ergebnis heute',
           val: todayStats ? fmtUsd(todayStats.total) : '—',
-          sub: todayStats ? 'aus geschlossenen Trades (pnl-calendar)' : 'Keine Trades heute',
+          sub: todayStats ? 'aus geschlossenen Trades' : missingNote(pnlCalendarQ, 'Keine Trades heute'),
+          color: todayStats?.total ? pnlDisplay(todayStats.total).color : undefined,
         },
         {
           label: 'Trefferquote 30 T.',
           val: trailing30 ? fmtPct(trailing30.winRate) : '—',
-          sub: trailing30 ? `${trailing30.count} Handelsideen` : 'Keine geschlossenen Trades in 30 Tagen',
+          sub: trailing30 ? `${trailing30.count} Handelsideen` : missingNote(closedQ, 'Keine geschlossenen Trades in 30 Tagen'),
         },
-        { label: 'Offenes Risiko', val: '—', sub: 'Keine Margin-/Limit-Datenquelle vorhanden', accent: true },
+        { label: 'Offenes Risiko', val: account.openRisk, sub: account.openRiskNote },
       ];
 
   const equityTitle = isBacktest
     ? 'Equity-Kurve · Backtest'
-    : `Kumulierte PnL · ${liveEquity.spanDays ?? '—'} Tage (realisierte Trades)`;
+    : `Kumulierte PnL${liveEquity.spanDays ? ` · ${liveEquity.spanDays} Tage` : ''} (realisierte Trades)`;
 
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -230,20 +255,20 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         {kpis.slice(0, 3).map(k => (
           <div key={k.label} style={{ background: 'var(--panel)', padding: '14px 16px' }}>
             <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{k.label}</div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 26, marginTop: 6 }}>{k.val}</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 26, marginTop: 6, color: k.color }}>{k.val}</div>
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 3 }}>{k.sub}</div>
           </div>
         ))}
         {dense && (() => { const k = kpis[3]; return (
           <div style={{ background: 'var(--panel)', padding: '14px 16px' }}>
             <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{k.label}</div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 26, marginTop: 6, color: 'var(--acc)' }}>{k.val}</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 26, marginTop: 6, color: k.color }}>{k.val}</div>
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 3 }}>{k.sub}</div>
           </div>
         ); })()}
       </div>
 
-      <div className="sc-split" style={{ display: 'grid', gridTemplateColumns: dense ? '1fr 340px' : '1fr 300px', gap: 1, background: 'var(--line)', flex: '1 1 320px', minHeight: 320 }}>
+      <div className="sc-split" style={{ display: 'grid', gridTemplateColumns: dense ? '1fr 340px' : '1fr 300px', gap: 1, background: 'var(--line)', flex: '1 1 384px', minHeight: 384 }}>
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 260 }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)' }}>
             <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{equityTitle}</div>
@@ -253,7 +278,9 @@ export default function Dashboard({ goAutoSettings, goLog }) {
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
                 Keine Kurve verfügbar — backtest_runs speichert nur Kennzahlen, keine Trade-für-Trade-Historie
               </div>
-            ) : !closedQ.data ? null : liveEquity.curve.length > 0 ? (
+            ) : !closedQ.data ? (
+              <StatusPanel loading={closedQ.loading} error={closedQ.error} onRetry={closedQ.reload} />
+            ) : liveEquity.curve.length > 0 ? (
               <PnlChart trades={liveEquity.curve} endAt={liveEquity.now} unit="$" />
             ) : (
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
@@ -267,7 +294,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL nach Quelle · aktueller Monat</div>
           {!monthPnlBySource ? (
             <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
-              {pnlCalendarQ.loading ? 'Lade Daten…' : 'Keine Daten für diesen Monat'}
+              {missingNote(pnlCalendarQ, 'Keine Daten für diesen Monat')}
             </div>
           ) : (() => {
             const maxAbs = Math.max(Math.abs(monthPnlBySource.mt5), Math.abs(monthPnlBySource.exch), 1);
@@ -290,37 +317,45 @@ export default function Dashboard({ goAutoSettings, goLog }) {
             ); })()}
           <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Konto-Kennzahlen</div>
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>Keine Margin-/Konto-Datenquelle vorhanden</div>
+            {[
+              ['Offene Positionen', account.positions],
+              ['Schwebendes Ergebnis', account.floating.text, account.floating.color, account.floating.warning],
+              ['Tages-Verlustlimit', account.limits ? `−${fmtNum(account.limits.dailyLossLimitPct, 1)} %` : '—'],
+            ].map(([label, val, color, warning]) => (
+              <div key={label} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 9px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
+                <div style={{ flex: 1, color: 'var(--txt2)' }}>{label}</div><div style={{ color }}>{val}</div>
+                {warning && <div style={{ flexBasis: '100%', color: 'var(--neg)' }}>{warning}</div>}
+              </div>
+            ))}
           </div>
           <button onClick={goAutoSettings} style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'transparent', border: 0, borderBottom: '1px solid var(--line)', padding: '11px 12px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--txt)', textAlign: 'left' }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>Auto-Trade-Einstellungen</div>
               <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 2 }}>
-                {strategyStatsQ.data ? `${strategyStats.filter(s => s.active).length} von ${strategyStats.length} Strategien aktiv` : 'Lade Daten…'}
+                {strategyStatsQ.data ? `${strategies.filter(s => s.active).length} von ${strategies.length} Strategien aktiv` : missingNote(strategyStatsQ, '')}
               </div>
             </div>
-            <div style={{ color: 'var(--acc)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14 }}>→</div>
+            <div style={{ color: 'var(--acctxt)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14 }}>→</div>
           </button>
           <button onClick={goLog} style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'transparent', border: 0, padding: '11px 12px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--txt)', textAlign: 'left' }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>Log & PNL-Kalender</div>
               <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)', marginTop: 2 }}>Volle Historie, offene Trades, Tagesergebnisse</div>
             </div>
-            <div style={{ color: 'var(--acc)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14 }}>→</div>
+            <div style={{ color: 'var(--acctxt)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14 }}>→</div>
           </button>
         </div>
       </div>
 
       <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-        <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Strategie-Statistik ({strategyStats.length})</div>
-        <StatusPanel loading={strategyStatsQ.loading} error={strategyStatsQ.error} onRetry={strategyStatsQ.reload} />
-        {!strategyStatsQ.loading && !strategyStatsQ.error && (
-          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflow: 'auto', maxHeight: 220 }}>
-            <StrategyStatsHeaderRow minWidth={480} />
-            {strategyStats.map(s => (
-              <StrategyStatsRow key={s.id} row={s} minWidth={480} />
-            ))}
-          </div>
+        <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Strategie-Statistik · {isBacktest ? 'letzter Backtest je Strategie' : 'Demo-Trades'}</div>
+        <StatusPanel loading={statsQ.loading} error={statsQ.error} onRetry={statsQ.reload} />
+        {!statsQ.loading && !statsQ.error && (
+          <StrategyStatsTable
+            columns={isBacktest ? ['MARKT', 'TRADES', 'TREFFERQUOTE', 'PROFIT-F.', 'MAX. DD'] : ['OFFEN', 'TRADES', 'TREFFERQUOTE', 'JE TRADE', 'ERGEBNIS']}
+            emptyText={isBacktest ? 'Noch kein Backtest gelaufen' : 'Noch keine geschlossenen Trades'}
+            rows={strategyStats}
+          />
         )}
       </div>
 
@@ -337,7 +372,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
                 <div key={i} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '5px 12px', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', minWidth: 560 }}>
                   <div data-label="Zeit" style={{ color: 'var(--txt2)' }}>{t.time}</div><div>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
                   <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div><div data-label="Dauer" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
-                  <div className="sc-trade-pnl" style={{ textAlign: 'right', color: t.neg ? 'var(--acc)' : 'var(--txt)' }}>{t.pnl}</div>
+                  <div className="sc-trade-pnl" style={{ textAlign: 'right', color: t.pnlColor }}>{t.pnl}</div>
                 </div>
               ))}
             </div>

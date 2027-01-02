@@ -99,7 +99,6 @@ function toRowTrade(t) {
     sl: fmtNum(t.sl, Number(t.sl) < 50 ? 5 : 2),
     tp: fmtNum(t.tp, Number(t.tp) < 50 ? 5 : 2),
     strategy: t.strategy_name || '—',
-    factor: '—',
     duration: fmtDuration(t.opened_at, t.closed_at),
     source: sourceGroup(t.source),
   };
@@ -274,18 +273,17 @@ export default function LogPage() {
             )}
             {!tradesQ.loading && !tradesQ.error && openTrades.length > 0 && (
               <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflowX: 'auto' }}>
-                <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
-                  <div>SYMBOL</div><div>RICHT.</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>FAKTOR</div><div style={{ textAlign: 'right' }}>LAUFZEIT</div><div style={{ textAlign: 'right' }}>P/L</div>
+                <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px minmax(110px,1fr) 80px 110px', gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
+                  <div>SYMBOL</div><div>RICHT.</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>LAUFZEIT</div><div style={{ textAlign: 'right' }}>P/L</div>
                 </div>
                 {openTrades.map((t) => {
                   const pnl = pnlDisplay(tradePnl(t, livePnl));
                   return (
-                    <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
+                    <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px minmax(110px,1fr) 80px 110px', gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
                       <div style={{ color: 'var(--txt)' }}>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
                       <div data-label="Vol." style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
                       <div data-label="SL" style={{ textAlign: 'right' }}>{t.sl}</div><div data-label="TP" style={{ textAlign: 'right' }}>{t.tp}</div>
                       <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
-                      <div className="sc-hide-mobile" style={{ textAlign: 'right', color: 'var(--acc)' }}>{t.factor}</div>
                       <div data-label="Laufzeit" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
                       <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
                     </div>
@@ -313,7 +311,7 @@ export default function LogPage() {
                   <div key={i} style={{ borderBottom: '1px solid var(--line)', padding: '3px 0', color: 'var(--txt2)' }}>
                     <span style={{ color: 'var(--txt3)' }}>{a.time}</span>{' '}
                     <span style={{ color: 'var(--txt3)', width: 52, display: 'inline-block' }}>{a.src}</span>{' '}
-                    <span style={{ color: a.mark === '·' ? 'var(--txt3)' : 'var(--acc)' }}>{a.mark}</span> {a.text}
+                    <span style={{ color: a.mark === '·' ? 'var(--txt3)' : 'var(--txt)' }}>{a.mark}</span> {a.text}
                   </div>
                 ))}
               </div>
@@ -351,9 +349,9 @@ export default function LogPage() {
                 } else {
                   const neg = c.total < 0;
                   pnlShort = (c.total >= 0 ? '+' : '−') + Math.abs(Math.round(c.total));
-                  pnlColor = neg ? 'var(--acc)' : 'var(--txt)';
-                  bg = neg ? 'var(--accsoft)' : 'var(--panel3)';
-                  border = selected ? 'var(--acc)' : (neg ? 'var(--acc2)' : 'var(--line2)');
+                  pnlColor = neg ? 'var(--neg)' : 'var(--pos)';
+                  bg = neg ? 'var(--negsoft)' : 'var(--panel3)';
+                  border = selected ? 'var(--acc)' : (neg ? 'var(--negline)' : 'var(--line2)');
                   dayColor = 'var(--txt2)';
                 }
                 return (

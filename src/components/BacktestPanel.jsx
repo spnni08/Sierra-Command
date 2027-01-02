@@ -38,7 +38,7 @@ const inputStyle = { width: '100%', minWidth: 0, boxSizing: 'border-box', backgr
 function Field({ label, children }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, color: 'var(--txt2)' }}>
-      {label}
+      <span style={{ fontSize: 11 }}>{label}</span>
       {children}
     </label>
   );

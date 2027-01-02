@@ -1,4 +1,4 @@
-import { useEffect, useRef, useId } from 'react';
+import { useEffect, useRef, useId, useState } from 'react';
 import { useApp } from '../context/AppContext';
 
 // Maps the app's internal symbol codes to TradingView ticker syntax for the
@@ -46,7 +46,11 @@ function loadTvScript() {
       s.src = 'https://s3.tradingview.com/tv.js';
       s.async = true;
       s.onload = resolve;
-      s.onerror = reject;
+      s.onerror = (err) => {
+        tvScriptPromise = null; // the next chart tries again
+        s.remove();
+        reject(err);
+      };
       document.head.appendChild(s);
     });
   }
@@ -74,6 +78,9 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
   const containerId = 'tv-widget-' + useId().replace(/[:]/g, '');
   const containerRef = useRef(null);
   const widgetRef = useRef(null);
+  // Which chart has finished (or failed); anything else is still loading.
+  const chartKey = `${symbol}|${interval}|${theme}`;
+  const [done, setDone] = useState({ key: null, failed: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -124,10 +131,14 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
           'paneProperties.horzGridProperties.color': gridColor,
         },
       });
+      // The free embed has no "chart ready" callback; its frame's load event
+      // is the earliest sign that there is something to see.
+      const finish = () => { if (!cancelled) setDone({ key: chartKey, failed: false }); };
+      const frame = host.querySelector('iframe');
+      if (frame) frame.addEventListener('load', finish, { once: true });
+      else finish();
     }).catch(() => {
-      if (!cancelled && host) {
-        host.innerHTML = '<div style="padding:12px;font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--txt3)">TradingView-Chart konnte nicht geladen werden.</div>';
-      }
+      if (!cancelled) setDone({ key: chartKey, failed: true });
     });
 
     return () => {
@@ -141,10 +152,13 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
   }, [symbol, interval, theme]);
 
   return (
-    <div
-      id={containerId}
-      ref={containerRef}
-      style={{ width: '100%', height: height || '100%' }}
-    />
+    <div style={{ position: 'relative', width: '100%', height: height || '100%' }}>
+      <div id={containerId} ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      {(done.key !== chartKey || done.failed) && (
+        <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', background: 'var(--chart)', color: 'var(--txt2)', fontSize: 12 }}>
+          {done.key === chartKey ? 'Der Chart von TradingView konnte nicht geladen werden.' : 'Chart wird geladen…'}
+        </div>
+      )}
+    </div>
   );
 }

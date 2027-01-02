@@ -63,7 +63,7 @@ export default function LoginGate({ children }) {
           placeholder="Benutzername"
           style={{
             fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, padding: '10px 12px',
-            background: 'var(--panel3)', border: `1px solid ${error ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
+            background: 'var(--panel3)', border: `1px solid ${error ? 'var(--neg)' : 'var(--line2)'}`, color: 'var(--txt)',
           }}
         />
         <input
@@ -74,15 +74,15 @@ export default function LoginGate({ children }) {
           placeholder="Passwort"
           style={{
             fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, padding: '10px 12px',
-            background: 'var(--panel3)', border: `1px solid ${error ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)',
+            background: 'var(--panel3)', border: `1px solid ${error ? 'var(--neg)' : 'var(--line2)'}`, color: 'var(--txt)',
           }}
         />
-        {error && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--acc)' }}>Ungültige Anmeldedaten</div>}
+        {error && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--neg)' }}>Ungültige Anmeldedaten</div>}
         <button
           type="submit"
           disabled={submitting}
           style={{
-            padding: '10px 0', background: 'var(--acc2, #2f6fed)', border: 'none', color: '#fff',
+            padding: '10px 0', background: 'var(--acc)', border: 'none', color: '#fff',
             fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, cursor: submitting ? 'default' : 'pointer',
             opacity: submitting ? 0.6 : 1, letterSpacing: '0.06em',
           }}
