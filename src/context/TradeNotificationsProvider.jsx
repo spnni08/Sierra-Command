@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useApp } from './AppContext';
-import { fetchTrades, fetchQuotes } from '../api/client';
+import { fetchTrades } from '../api/client';
 import { normalizeSymbol } from '../lib/symbols';
-import { pnlFor, quoteSymbolFor, quoteSymbolsFor } from '../api/useLiveTradePnl';
 import { pushTradeToast } from '../lib/tradeToastStore';
 
 const POLL_INTERVAL_MS = 20_000;
@@ -25,7 +24,6 @@ export default function TradeNotificationsProvider() {
   // how open/close events are detected: a trade present now but not before
   // just opened; one present before but missing now just closed.
   const prevTradesRef = useRef(null); // null until a baseline tick establishes it
-  const quotesRef = useRef({}); // quote symbol -> quote|null, for close-PnL estimation
 
   useEffect(() => {
     if (!tradeNotificationsEnabled) {
@@ -48,13 +46,6 @@ export default function TradeNotificationsProvider() {
       }
       if (cancelled) return;
 
-      // Refresh live prices for whatever's open now, for close-toast PnL —
-      // best-effort; a stale/missing price just means that toast shows no
-      // PnL rather than a wrong one.
-      const quotes = await fetchQuotes(quoteSymbolsFor(openNow));
-      if (cancelled) return;
-      quotesRef.current = { ...quotesRef.current, ...quotes };
-
       const current = new Map(openNow.map((t) => [t.id, t]));
 
       if (prevTradesRef.current === null) {
@@ -63,6 +54,17 @@ export default function TradeNotificationsProvider() {
       }
 
       const prev = prevTradesRef.current;
+      // A closed trade's result is the stored pnl, never an estimate from the
+      // current price. If it can't be read, the next tick announces the close.
+      let closedPnl = new Map();
+      if ([...prev.keys()].some((id) => !current.has(id))) {
+        try {
+          closedPnl = new Map((await fetchTrades('closed')).map((t) => [t.id, t.pnl]));
+        } catch {
+          return;
+        }
+        if (cancelled) return;
+      }
       for (const [id, t] of current) {
         if (!prev.has(id)) {
           pushTradeToast({ kind: 'open', symbol: normalizeSymbol(t.symbol), direction: t.direction });
@@ -70,10 +72,7 @@ export default function TradeNotificationsProvider() {
       }
       for (const [id, t] of prev) {
         if (!current.has(id)) {
-          const symbol = normalizeSymbol(t.symbol);
-          const price = quotesRef.current[quoteSymbolFor(t.symbol)]?.price;
-          const pnl = Number.isFinite(price) ? pnlFor(t.direction, t.entry, price, t.volume) : null;
-          pushTradeToast({ kind: 'close', symbol, direction: t.direction, pnl });
+          pushTradeToast({ kind: 'close', symbol: normalizeSymbol(t.symbol), direction: t.direction, pnl: closedPnl.get(id) ?? null });
         }
       }
       prevTradesRef.current = current;

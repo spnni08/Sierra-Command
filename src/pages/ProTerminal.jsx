@@ -9,7 +9,7 @@ import { MARKETS } from '../data/markets';
 import { fetchTrades } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
-import { pnlDisplay, fmtPnlNum, fmtClock, livePriceWarning } from '../lib/pnlFormat';
+import { pnlDisplay, fmtUsd, fmtClock, livePriceWarning } from '../lib/pnlFormat';
 import { normalizeSymbol } from '../lib/symbols';
 import StatusPanel from '../api/StatusPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -30,7 +30,7 @@ function liveSum(livePnlValues) {
 
 function fmtSignedLivePnlTotal(livePnlValues) {
   const sum = liveSum(livePnlValues);
-  return sum === null ? '—' : fmtPnlNum(sum) + ' €';
+  return sum === null ? '—' : fmtUsd(sum);
 }
 
 function liveTotalColor(trades, livePnl) {

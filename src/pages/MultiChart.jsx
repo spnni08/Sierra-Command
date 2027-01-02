@@ -5,12 +5,11 @@ import NotAvailable from '../components/NotAvailable';
 import { MARKETS } from '../data/markets';
 import { fetchActivityLog } from '../api/client';
 import { useFetch } from '../api/useFetch';
+import { fmtBerlinShort } from '../lib/dbTime';
+import { activityMark } from '../lib/activity';
 
 function toBotActivityRow(a) {
-  const closed = /geschlossen/.test(a.message);
-  const opened = /eröffnet|eroeffnet/.test(a.message);
-  const timePart = (a.timestamp || '').split(' ')[1] || a.timestamp;
-  return { time: timePart, mark: closed ? '✕' : opened ? '▸' : '·', text: a.message };
+  return { time: fmtBerlinShort(a.timestamp), mark: activityMark(a.message), text: a.message };
 }
 
 function ChartTile({ tile }) {

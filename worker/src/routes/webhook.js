@@ -55,13 +55,13 @@ function makeId(prefix) {
 // 3-arg form keep working) but every webhook call site below now passes it,
 // so User-Agent/CF-Connecting-IP land on every webhook-triggered log row —
 // "damit die Herkunft nachvollziehbar ist", not just on secret rejections.
-async function logActivity(env, source, message, request) {
+async function logActivity(env, source, message, request, relatedTradeId = null) {
   const userAgent = request?.headers.get('User-Agent') ?? null;
   const sourceIp = request?.headers.get('CF-Connecting-IP') ?? null;
   await env.DB.prepare(
-    `INSERT INTO activity_log (id, source, message, timestamp, related_trade_id, user_agent, source_ip) VALUES (?, ?, ?, ?, NULL, ?, ?)`
+    `INSERT INTO activity_log (id, source, message, timestamp, related_trade_id, user_agent, source_ip) VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(makeId('log'), source, message, nowSql(), userAgent, sourceIp)
+    .bind(makeId('log'), source, message, nowSql(), relatedTradeId, userAgent, sourceIp)
     .run();
 }
 
@@ -403,7 +403,8 @@ async function processWebhook(request, env, strategyKey) {
     env,
     'binance',
     `Webhook /webhook/${strategyKey} ${symbol} ${direction.toUpperCase()} ${volume} eröffnet @ ${entry} (SL ${slSource}, TP ${tpSource})`,
-    request
+    request,
+    tradeId
   );
 
   let pairedSignalId = null;
@@ -432,7 +433,8 @@ async function processWebhook(request, env, strategyKey) {
       env,
       'binance',
       `Webhook /webhook/${strategyKey} ${symbol} ${direction.toUpperCase()} ${pairedVolume} eröffnet @ ${entry} (paired ${slKey}, trailing, SL ${paired.slSource}, TP ${paired.tpSource})`,
-      request
+      request,
+      pairedTradeId
     );
 
     pairedTrade = await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(pairedTradeId).first();

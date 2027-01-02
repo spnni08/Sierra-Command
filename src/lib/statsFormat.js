@@ -7,11 +7,9 @@
 // PnL/expectancy in USD — deliberately never colored green/red anywhere
 // these are used: sign is conveyed by the +/− prefix alone, per the
 // explicit "Winrate und PnL nicht grün/rot" design rule.
-export function fmtUsd(v, dec = 2) {
-  if (v === null || v === undefined) return '–';
-  const s = Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  return (v >= 0 ? '+' : '−') + s + ' $';
-}
+export { fmtUsd } from './pnlFormat.js';
+export { fmtBerlinDateTime } from './dbTime.js';
+
 export function fmtPct(v, dec = 1) {
   if (v === null || v === undefined) return '–';
   return (v * 100).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' %';
@@ -40,15 +38,6 @@ export function fmtPrice(v, dec) {
   const decimals = dec ?? (Math.abs(v) < 50 ? 5 : 2);
   return v.toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
-export function fmtBerlinDateTime(dbTimestamp) {
-  if (!dbTimestamp) return '–';
-  const d = new Date(dbTimestamp.replace(' ', 'T') + 'Z');
-  if (Number.isNaN(d.getTime())) return '–';
-  return new Intl.DateTimeFormat('de-DE', {
-    timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  }).format(d);
-}
-
 // Fixed explanations for a "–" value (why a metric can't be computed —
 // never estimated).
 export const REASON = {
