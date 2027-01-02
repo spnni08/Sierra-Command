@@ -4,8 +4,8 @@
 // directly testable endpoint that takes an order and returns the simulated
 // fill.
 
-import { openSimulatedTrade, checkOpenSimulatedTrades } from '../simulation/execution-engine.js';
-import { checkOpenTrades as checkOpenCryptoTrades } from '../cron/checkOpenTrades.js';
+import { openSimulatedTrade } from '../simulation/execution-engine.js';
+import { checkOpenTrades } from '../cron/checkOpenTrades.js';
 
 export async function handleSimulationRoute(request, url, env) {
   const path = url.pathname.replace(/^\/simulation/, '');
@@ -14,15 +14,11 @@ export async function handleSimulationRoute(request, url, env) {
     return executeOrder(request, env);
   }
 
-  if (path === '/oanda/check' && request.method === 'POST') {
-    return checkOpenTrades(env);
-  }
-
-  // Manual trigger for the crypto (Binance) SL/TP auto-close job — same job
-  // the scheduled handler (wrangler.toml [triggers]) runs on a timer, exposed
-  // here for on-demand / ops use. See ../cron/checkOpenTrades.js.
-  if (path === '/crypto/check' && request.method === 'POST') {
-    return checkOpenCrypto(env);
+  // Manual trigger for the SL/TP auto-close job the scheduled handler
+  // (wrangler.toml [triggers]) runs on a timer. Both paths check all trades.
+  // See ../cron/checkOpenTrades.js.
+  if ((path === '/oanda/check' || path === '/crypto/check') && request.method === 'POST') {
+    return runCheck(env);
   }
 
   return Response.json({ error: 'not_found', path }, { status: 404 });
@@ -44,20 +40,10 @@ async function executeOrder(request, env) {
   }
 }
 
-async function checkOpenTrades(env) {
+async function runCheck(env) {
   try {
-    const result = await checkOpenSimulatedTrades(env);
-    return Response.json({ data: result });
+    return Response.json({ data: await checkOpenTrades(env, Date.now(), { forceForex: true }) });
   } catch (err) {
-    return Response.json({ error: 'simulation_error', message: err.message }, { status: 500 });
-  }
-}
-
-async function checkOpenCrypto(env) {
-  try {
-    const result = await checkOpenCryptoTrades(env);
-    return Response.json({ data: result });
-  } catch (err) {
-    return Response.json({ error: 'crypto_check_error', message: err.message }, { status: 500 });
+    return Response.json({ error: 'check_error', message: err.message }, { status: 500 });
   }
 }

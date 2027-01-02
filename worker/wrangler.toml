@@ -8,7 +8,7 @@ database_name = "sierra-command-db"
 database_id = "11c3404b-faac-429f-bc48-9bd40ba93531"
 
 [triggers]
-# Every 2 minutes: closes crypto demo trades whose SL/TP was hit
+# Every 2 minutes: closes demo trades whose SL/TP was hit
 # (src/cron/checkOpenTrades.js), then evaluates newly closed 15m bars for the
 # forward tests (src/forward/runForwardTests.js).
 crons = ["*/2 * * * *"]

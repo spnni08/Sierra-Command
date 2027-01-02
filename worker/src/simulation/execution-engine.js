@@ -13,13 +13,10 @@
 // for the same reason routes/twelvedata.js replaced routes/alphavantage.js
 // for historical candles.
 //
-// SL/TP are not resolved synchronously at open time — this is a REST lookup,
-// not a streaming/tick feed, so "fortlaufende Prüfung" (the ongoing SL/TP
-// check) is a separate step, `checkOpenSimulatedTrades`, meant to be invoked
-// repeatedly going forward (e.g. from a scheduled trigger, or the
-// /simulation/oanda/check endpoint) rather than a synchronous backtest replay
-// over historical bars.
+// This only opens trades. SL/TP are checked by the same cron job as the crypto
+// trades, see ../cron/checkOpenTrades.js.
 
+import { TWELVE_DATA_SYMBOLS } from '../market/forexCandles.js';
 import { halfSpreadPrice, resolveOandaCostSymbol } from './oanda-costs.js';
 
 const TWELVE_DATA_API = 'https://api.twelvedata.com';
@@ -31,14 +28,12 @@ const TWELVE_DATA_API = 'https://api.twelvedata.com';
 // the simulated spread is applied at the proxy's scale, not the real
 // index's — an accepted approximation given there is no real quote source
 // to match.
-const TWELVE_DATA_SYMBOL_MAP = { EURUSD: 'EUR/USD', SPX500: 'SPY', NAS100: 'QQQ' };
-
 async function fetchRawPrice(symbol, env) {
   if (!env.TWELVE_DATA_API_KEY) {
     throw new Error('twelvedata_not_configured');
   }
 
-  const tdSymbol = TWELVE_DATA_SYMBOL_MAP[symbol];
+  const tdSymbol = TWELVE_DATA_SYMBOLS[symbol];
   if (!tdSymbol) throw new Error(`unsupported_symbol:${symbol}`);
 
   const upstream = new URL(`${TWELVE_DATA_API}/price`);
@@ -110,61 +105,4 @@ export async function openSimulatedTrade(order, env) {
   const trade = await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(id).first();
 
   return { trade, rawPrice, spreadApplied: entry - rawPrice };
-}
-
-function pnlFor(direction, entry, exit, volume) {
-  const diff = direction === 'long' ? exit - entry : entry - exit;
-  return diff * volume;
-}
-
-/**
- * The "fortlaufende Prüfung" step: re-checks every open simulated trade
- * against the current real price and closes it once SL or TP has been
- * touched, mirroring the backtest fill logic but walking forward against
- * live quotes on each call instead of replaying historical bars. Meant to
- * be invoked repeatedly (poll / scheduled trigger) rather than run once.
- */
-export async function checkOpenSimulatedTrades(env) {
-  const { results: openTrades } = await env.DB.prepare(
-    `SELECT * FROM trades WHERE source = 'oanda_demo_simulated' AND status = 'open'`
-  ).all();
-
-  const closed = [];
-  const priceCache = new Map();
-
-  for (const trade of openTrades) {
-    let rawPrice = priceCache.get(trade.symbol);
-    if (rawPrice === undefined) {
-      try {
-        rawPrice = await fetchRawPrice(trade.symbol, env);
-      } catch {
-        continue; // leave this trade open and try again on the next check
-      }
-      priceCache.set(trade.symbol, rawPrice);
-    }
-
-    const half = halfSpreadPrice(trade.symbol);
-    // Closing crosses the spread the other way: a long exits at the (lower)
-    // bid, a short exits at the (higher) ask.
-    const exitPrice = trade.direction === 'long' ? rawPrice - half : rawPrice + half;
-
-    const hitSl = trade.sl != null && (trade.direction === 'long' ? exitPrice <= trade.sl : exitPrice >= trade.sl);
-    const hitTp = trade.tp != null && (trade.direction === 'long' ? exitPrice >= trade.tp : exitPrice <= trade.tp);
-
-    if (!hitSl && !hitTp) continue;
-
-    const fillPrice = hitSl ? trade.sl : trade.tp;
-    const pnl = pnlFor(trade.direction, trade.entry, fillPrice, trade.volume);
-    const closedAt = nowSql();
-
-    await env.DB.prepare(
-      `UPDATE trades SET status = 'closed', pnl = ?, closed_at = ? WHERE id = ?`
-    )
-      .bind(pnl, closedAt, trade.id)
-      .run();
-
-    closed.push({ id: trade.id, symbol: trade.symbol, reason: hitSl ? 'sl' : 'tp', fillPrice, pnl });
-  }
-
-  return { checked: openTrades.length, closed };
 }
