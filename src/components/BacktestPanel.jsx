@@ -4,6 +4,7 @@ import { useFetch } from '../api/useFetch';
 import { BACKTEST_ADAPTER_STATUS } from '../lib/backtestAdapters';
 import { fmtInt, fmtPct, fmtR, fmtUsd } from '../lib/statsFormat';
 import { marketLabel } from '../lib/symbols';
+import BacktestCheck from './BacktestCheck';
 import BacktestCompare from './BacktestCompare';
 import ErrorBoundary from './ErrorBoundary';
 import PnlChart from './PnlChart';
@@ -120,6 +121,9 @@ function Result({ run }) {
           ? <PnlChart trades={curve} start={options.capital} endAt={candles.at(-1)?.[0]} />
           : <div style={{ padding: 12, fontFamily: MONO, fontSize: 12, color: 'var(--txt2)' }}>Keine Trades im Zeitraum.</div>}
       </div>
+
+      <SectionTitle>Wie glaubwürdig ist das?</SectionTitle>
+      <BacktestCheck run={run} />
 
       <SectionTitle>Backtest und Forward-Test</SectionTitle>
       <BacktestCompare run={run} />

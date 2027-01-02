@@ -1,0 +1,31 @@
+name: Forward-Test-Alarm
+# Prüft alle 30 Minuten, ob die Forward-Tests noch laufen. Bei Stillstand öffnet
+# der Lauf ein Issue, GitHub benachrichtigt den Besitzer. Läuft alles wieder,
+# schließt er es. Siehe worker/scripts/watchdog/check-forward.mjs.
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Testalarm auslösen'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: forward-alarm
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node worker/scripts/watchdog/check-forward.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_ALARM: ${{ inputs.test }}
