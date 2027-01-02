@@ -9,6 +9,8 @@
 //  - /health: uptime checks, no sensitive data
 //  - /coingecko, /twelvedata: read-only market-data proxies, no D1 access,
 //    already effectively public (same data CoinGecko/TwelveData serve directly)
+//  - /quotes: same kind of market data for the ticker, no D1 access; only
+//    answers a fixed symbol list and caches upstream calls
 //  - /wavescout: read-only proxy to the separate WAVESCOUT worker's public
 //    candle-check endpoint
 //  - /api/public: dedicated public read surface for the separate Ground
@@ -26,7 +28,7 @@
 // Everything else under /api, plus /binance, /oanda, /simulation, /backtest,
 // requires the bearer token. /webhook has its own check — see
 // routes/webhook.js's checkWebhookSecret and the comment in index.js.
-const PUBLIC_PREFIXES = ['/health', '/coingecko', '/twelvedata', '/wavescout', '/api/public', '/api/auth/login'];
+const PUBLIC_PREFIXES = ['/health', '/coingecko', '/twelvedata', '/quotes', '/wavescout', '/api/public', '/api/auth/login'];
 
 export function isPublicPath(pathname) {
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(prefix));

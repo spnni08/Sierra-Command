@@ -1,20 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
-import { fetchCryptoPrices, fetchForexIndexPrices } from './client';
+import { useEffect, useState } from 'react';
+import { fetchQuotes } from './client';
 import { normalizeSymbol } from '../lib/symbols';
 
 const POLL_INTERVAL_MS = 20_000;
 
-// Same symbol coverage as the worker routes this hook calls — see
-// routes/coingecko.js's SYMBOL_TO_ID and routes/twelvedata.js's SYMBOL_MAP.
-// Kept in sync by hand (small, stable lists); the worker still validates and
-// returns unsupported_symbol if these ever drift.
-const CRYPTO_SYMBOLS = new Set(['BTC', 'BTCUSDT', 'ETH', 'ETHUSDT', 'SOL', 'SOLUSDT']);
-const FOREX_INDEX_SYMBOLS = new Set(['EURUSD', 'SP500', 'SPX', 'SPX500', 'NASDAQ', 'NDX', 'NAS100']);
+// Trade symbol -> quote symbol of the worker's /quotes. The index instruments
+// point at SPX500/NAS100 (ETF scale), not at the real index: that is the scale
+// the simulated trades were opened on (see worker/src/market/quotes.js).
+const QUOTE_SYMBOL = {
+  BTC: 'BTC', BTCUSDT: 'BTC',
+  ETH: 'ETH', ETHUSDT: 'ETH',
+  SOL: 'SOL', SOLUSDT: 'SOL',
+  EURUSD: 'EURUSD',
+  SP500: 'SPX500', SPX: 'SPX500', SPX500: 'SPX500',
+  NASDAQ: 'NAS100', NDX: 'NAS100', NAS100: 'NAS100',
+};
 
-export function assetClassFor(symbol) {
-  if (CRYPTO_SYMBOLS.has(symbol)) return 'crypto';
-  if (FOREX_INDEX_SYMBOLS.has(symbol)) return 'forex_index';
-  return null; // no live price source for this symbol — caller shows "–"
+/** Quote symbol for a trade's symbol, or null if there is no price source. */
+export function quoteSymbolFor(symbol) {
+  return QUOTE_SYMBOL[normalizeSymbol(symbol)] ?? null;
+}
+
+/** Distinct quote symbols needed to price `trades`. */
+export function quoteSymbolsFor(trades) {
+  return [...new Set(trades.map((t) => quoteSymbolFor(t.symbol)).filter(Boolean))].sort();
 }
 
 // Same convention as worker/src/simulation/execution-engine.js's pnlFor —
@@ -27,52 +36,30 @@ export function pnlFor(direction, entry, currentPrice, volume) {
 
 /**
  * Live P/L for a list of open trades, kept current by polling the worker's
- * price proxies every 20s. `trades` should be the raw (unformatted) API
- * rows: { id, symbol, direction, entry, volume }.
+ * quotes every 20s. `trades` should be the raw (unformatted) API rows:
+ * { id, symbol, direction, entry, volume }.
  *
- * Returns a Map of trade id -> { pnl: number|null, price: number|null }.
- * `pnl`/`price` are null when the symbol has no live price source (crypto
- * order execution and most forex/index symbols beyond the simulated-OANDA
- * set) or the upstream provider failed/isn't configured — callers render
- * "–" for that rather than freezing a stale value.
+ * Returns a Map of trade id -> { pnl, price, stale, asOf, loading }. `pnl`/`price` are
+ * null when there is no price at all (no source for the symbol, or none
+ * received yet). `stale` means the refresh failed and the last known price
+ * from `asOf` (epoch ms) is used — callers must show that.
  *
- * NOTE: open/close trade-notification detection used to be piggybacked onto
- * this hook's poll loop, which meant toasts only fired while a page that
- * happened to call this hook (ProTerminal/LogPage) was mounted. That logic
- * now lives in TradeNotificationsProvider (src/context/TradeNotificationsProvider.jsx),
- * mounted once at the app shell level with its own always-on poll — this
- * hook is price/PnL-only.
+ * Price/PnL only: open/close toasts live in TradeNotificationsProvider.
  */
 export function useLiveTradePnl(trades) {
-  const [prices, setPrices] = useState({}); // symbol -> price|null, across both asset classes
+  const [quotes, setQuotes] = useState({});
 
-  // Only the distinct (symbol, assetClass) pairs actually need to be part of
-  // the effect's dependency identity — re-running the poll loop just because
-  // trade objects were recreated (e.g. a formatting re-render upstream)
-  // would restart the interval for no reason. Trade rows may carry either
-  // spelling (EUR_USD or EURUSD — see lib/symbols.js), so normalize before
-  // matching against the known asset-class sets. Recomputed every render
-  // from the live `trades` argument, so once a caller polls its trades list
-  // (rather than fetching it once on mount), the symbol set driving this
-  // poll stays current instead of freezing at whatever was open at mount.
-  const symbolKey = [...new Set(
-    trades.map((t) => normalizeSymbol(t.symbol)).filter((s) => assetClassFor(s) !== null)
-  )].sort().join(',');
+  // Only the distinct symbols are part of the effect's identity — otherwise
+  // every re-created trade array would restart the interval.
+  const symbolKey = quoteSymbolsFor(trades).join(',');
 
   useEffect(() => {
+    if (!symbolKey) return undefined;
     let cancelled = false;
 
     async function poll() {
-      const symbols = symbolKey ? symbolKey.split(',') : [];
-      const cryptoSymbols = symbols.filter((s) => assetClassFor(s) === 'crypto');
-      const forexIndexSymbols = symbols.filter((s) => assetClassFor(s) === 'forex_index');
-
-      const [cryptoPrices, forexIndexPrices] = await Promise.all([
-        fetchCryptoPrices(cryptoSymbols),
-        fetchForexIndexPrices(forexIndexSymbols),
-      ]);
-      if (cancelled) return;
-      setPrices({ ...cryptoPrices, ...forexIndexPrices });
+      const next = await fetchQuotes(symbolKey.split(','));
+      if (!cancelled) setQuotes(next);
     }
 
     poll();
@@ -83,14 +70,15 @@ export function useLiveTradePnl(trades) {
     };
   }, [symbolKey]);
 
-  const result = new Map();
-  for (const t of trades) {
-    const symbol = normalizeSymbol(t.symbol);
-    const price = Object.prototype.hasOwnProperty.call(prices, symbol) ? prices[symbol] : null;
-    const pnl = price === null || !Number.isFinite(price)
-      ? null
-      : pnlFor(t.direction, t.entry, price, t.volume);
-    result.set(t.id, { pnl, price });
-  }
-  return result;
+  return new Map(trades.map((t) => {
+    const quoteSymbol = quoteSymbolFor(t.symbol);
+    const q = quotes[quoteSymbol];
+    return [t.id, {
+      pnl: q ? pnlFor(t.direction, t.entry, q.price, t.volume) : null,
+      price: q?.price ?? null,
+      stale: !!q?.stale,
+      asOf: q?.asOf ?? null,
+      loading: quoteSymbol !== null && !(quoteSymbol in quotes),
+    }];
+  }));
 }

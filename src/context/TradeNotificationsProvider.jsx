@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useApp } from './AppContext';
-import { fetchTrades, fetchCryptoPrices, fetchForexIndexPrices } from '../api/client';
+import { fetchTrades, fetchQuotes } from '../api/client';
 import { normalizeSymbol } from '../lib/symbols';
-import { assetClassFor, pnlFor } from '../api/useLiveTradePnl';
+import { pnlFor, quoteSymbolFor, quoteSymbolsFor } from '../api/useLiveTradePnl';
 import { pushTradeToast } from '../lib/tradeToastStore';
 
 const POLL_INTERVAL_MS = 20_000;
@@ -25,7 +25,7 @@ export default function TradeNotificationsProvider() {
   // how open/close events are detected: a trade present now but not before
   // just opened; one present before but missing now just closed.
   const prevTradesRef = useRef(null); // null until a baseline tick establishes it
-  const pricesRef = useRef({}); // symbol -> price|null, for close-PnL estimation
+  const quotesRef = useRef({}); // quote symbol -> quote|null, for close-PnL estimation
 
   useEffect(() => {
     if (!tradeNotificationsEnabled) {
@@ -51,20 +51,9 @@ export default function TradeNotificationsProvider() {
       // Refresh live prices for whatever's open now, for close-toast PnL —
       // best-effort; a stale/missing price just means that toast shows no
       // PnL rather than a wrong one.
-      const symbols = [...new Set(
-        openNow.map((t) => normalizeSymbol(t.symbol)).filter((s) => assetClassFor(s) !== null)
-      )];
-      const cryptoSymbols = symbols.filter((s) => assetClassFor(s) === 'crypto');
-      const forexIndexSymbols = symbols.filter((s) => assetClassFor(s) === 'forex_index');
-      try {
-        const [cryptoPrices, forexIndexPrices] = await Promise.all([
-          fetchCryptoPrices(cryptoSymbols),
-          fetchForexIndexPrices(forexIndexSymbols),
-        ]);
-        if (!cancelled) pricesRef.current = { ...pricesRef.current, ...cryptoPrices, ...forexIndexPrices };
-      } catch {
-        // keep the last known prices
-      }
+      const quotes = await fetchQuotes(quoteSymbolsFor(openNow));
+      if (cancelled) return;
+      quotesRef.current = { ...quotesRef.current, ...quotes };
 
       const current = new Map(openNow.map((t) => [t.id, t]));
 
@@ -82,7 +71,7 @@ export default function TradeNotificationsProvider() {
       for (const [id, t] of prev) {
         if (!current.has(id)) {
           const symbol = normalizeSymbol(t.symbol);
-          const price = pricesRef.current[symbol];
+          const price = quotesRef.current[quoteSymbolFor(t.symbol)]?.price;
           const pnl = Number.isFinite(price) ? pnlFor(t.direction, t.entry, price, t.volume) : null;
           pushTradeToast({ kind: 'close', symbol, direction: t.direction, pnl });
         }

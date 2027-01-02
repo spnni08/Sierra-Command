@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchCryptoPrices, fetchForexIndexPrices } from '../api/client';
+import { fetchForwardStatus, fetchQuotes } from '../api/client';
+import { fmtClock } from '../lib/pnlFormat';
 
 const TICKER_POLL_MS = 20_000;
 
-// Label + our-own-symbol pairs for the header's "MÄRKTE" ticker — same
-// symbol coverage as useLiveTradePnl's CRYPTO_SYMBOLS/FOREX_INDEX_SYMBOLS
-// (the small stable subset each covers), split by which worker price proxy
-// serves them.
-const TICKER_CRYPTO = [
+// The header's "MÄRKTE" ticker. The two indices show the real index like the
+// charts do; if that source is down, `fallback` shows the ETF under its own
+// name — SPY is not "S&P 500", its price is about a tenth of the index.
+const TICKER_ROWS = [
   { sym: 'BTC/USD', symbol: 'BTC', dec: 2 },
   { sym: 'ETH/USD', symbol: 'ETH', dec: 2 },
   { sym: 'SOL/USD', symbol: 'SOL', dec: 2 },
-];
-const TICKER_FOREX_INDEX = [
   { sym: 'EUR/USD', symbol: 'EURUSD', dec: 5 },
-  { sym: 'S&P 500', symbol: 'SPX500', dec: 2 },
-  { sym: 'NAS 100', symbol: 'NAS100', dec: 2 },
+  { sym: 'S&P 500', symbol: 'SPX', dec: 2, fallback: { sym: 'SPY (ETF)', symbol: 'SPX500' } },
+  { sym: 'NAS 100', symbol: 'NDX', dec: 2, fallback: { sym: 'QQQ (ETF)', symbol: 'NAS100' } },
 ];
-const TICKER_ROWS = [...TICKER_CRYPTO, ...TICKER_FOREX_INDEX];
 
 function fmtTickerPrice(v, dec) {
   if (!Number.isFinite(v)) return '—';
@@ -27,49 +24,93 @@ function fmtTickerPrice(v, dec) {
 
 function fmtTickerChg(pct) {
   if (!Number.isFinite(pct)) return '—';
-  const s = Math.abs(pct * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = Math.abs(pct).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (pct >= 0 ? '+' : '−') + s + '%';
 }
 
-// Was a static mock array (src/data/mockData.js's TICKER) never wired to
-// any API — a different root cause than the rest of the app's fetch-once
-// bug, since this data was never fetched at all. Polls the same worker
-// price proxies useLiveTradePnl uses, every 20s. `chg` is the % move since
-// the previous poll tick (the worker proxies only return a current price,
-// no daily-change field), so it reads "—" until the second tick.
+function toTickerQuote(row, quotes) {
+  return quotes[row.symbol] ?? quotes[row.fallback?.symbol] ?? null;
+}
+
+const ok = (text, title) => ({ text, title, color: 'var(--txt)' });
+const bad = (text, title) => ({ text, title, color: 'var(--neg)' });
+
+function feedStatus(tickerQuotes, loading) {
+  if (loading) return ok('—', 'Kurse werden geladen');
+  const failed = tickerQuotes.filter((q) => !q || q.stale).length;
+  if (failed === 0) return ok('AKTUELL', 'Alle Kurse oben sind aktuell');
+  if (failed === tickerQuotes.length) return bad('AUSGEFALLEN', 'Kein Kurs kann gerade abgerufen werden');
+  return bad(`${failed} VON ${tickerQuotes.length} GESTÖRT`, 'Diese Kurse fehlen oder sind alt');
+}
+
+const ENGINE_POLL_MS = 60_000;
+// The worker evaluates every 15m bar within about 3 minutes of its close, so
+// an older last bar means at least one was missed.
+const ENGINE_MAX_AGE_MS = 35 * 60_000;
+
+// "Engine" = the worker's forward tests, judged by the last bar they really
+// evaluated (the market that is furthest behind counts).
+function engineStatus(forward, now) {
+  const bars = Object.values(forward ?? {}).map((t) => (t ? Date.parse(`${t.replace(' ', 'T')}Z`) : NaN));
+  if (bars.length === 0) return bad('UNBEKANNT', 'Der Server antwortet nicht oder meldet keinen Stand');
+  const oldest = Math.min(...bars);
+  if (Number.isNaN(oldest)) return bad('STEHT', 'Mindestens ein Markt wurde noch nie ausgewertet');
+  if (now - oldest > ENGINE_MAX_AGE_MS) return bad(`STEHT SEIT ${fmtClock(oldest)}`, 'Seitdem wurde mindestens ein Markt nicht mehr ausgewertet');
+  return ok('LÄUFT', `Letzte ausgewertete 15-Minuten-Kerze: ${fmtClock(oldest)}`);
+}
+
+function useEngineStatus() {
+  const [status, setStatus] = useState(ok('—', 'Wird geprüft'));
+  useEffect(() => {
+    let cancelled = false;
+    async function poll() {
+      const forward = await fetchForwardStatus();
+      if (!cancelled) setStatus(engineStatus(forward, Date.now()));
+    }
+    poll();
+    const id = setInterval(poll, ENGINE_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+  return status;
+}
+
+// Change is over 24h (crypto, EUR/USD) or since the previous close (indices) —
+// the tooltip says which.
+function toTickerRow(row, quotes) {
+  const q = toTickerQuote(row, quotes);
+  const shown = !quotes[row.symbol] && q ? row.fallback : row;
+  return {
+    key: row.symbol,
+    sym: shown.sym,
+    price: fmtTickerPrice(q?.price, row.dec),
+    chg: fmtTickerChg(q?.changePct),
+    staleSince: q?.stale ? fmtClock(q.asOf) : null,
+    title: q ? (q.changeBasis === '24h' ? 'Änderung in den letzten 24 Stunden' : 'Änderung seit dem letzten Börsenschluss') : 'Kein Kurs verfügbar',
+  };
+}
+
 function useTickerPrices() {
-  const [prices, setPrices] = useState({}); // symbol -> price|null
-  const [changes, setChanges] = useState({}); // symbol -> pct change since last tick|null
-  // Real round-trip time of this same poll's Promise.all, in ms — this is
-  // what the header's "LATENZ" figure shows. fetchLivePrices() never
-  // throws (see api/client.js), so this measures actual request duration
-  // even when a price comes back null, not just the happy path.
+  const [quotes, setQuotes] = useState({});
+  // Real round-trip time of this poll in ms — the header's "LATENZ" figure.
   const [latencyMs, setLatencyMs] = useState(null);
-  const prevRef = useRef({});
 
   useEffect(() => {
     let cancelled = false;
 
     async function poll() {
       const t0 = performance.now();
-      const [cryptoPrices, forexIndexPrices] = await Promise.all([
-        fetchCryptoPrices(TICKER_CRYPTO.map((r) => r.symbol)),
-        fetchForexIndexPrices(TICKER_FOREX_INDEX.map((r) => r.symbol)),
-      ]);
+      const next = await fetchQuotes(TICKER_ROWS.map((r) => r.symbol));
       if (cancelled) return;
-      setLatencyMs(Math.round(performance.now() - t0));
-      const next = { ...cryptoPrices, ...forexIndexPrices };
-      const prev = prevRef.current;
-      const nextChanges = {};
-      for (const { symbol } of TICKER_ROWS) {
-        const p = next[symbol], prevP = prev[symbol];
-        nextChanges[symbol] = Number.isFinite(p) && Number.isFinite(prevP) && prevP !== 0
-          ? (p - prevP) / prevP
-          : null;
-      }
-      prevRef.current = next;
-      setPrices(next);
-      setChanges(nextChanges);
+      const latency = Math.round(performance.now() - t0);
+      // Only ask for the ETFs when needed: their source has a small daily quota.
+      const etfs = TICKER_ROWS.filter((r) => r.fallback && !next[r.symbol]).map((r) => r.fallback.symbol);
+      const etfQuotes = await fetchQuotes(etfs);
+      if (cancelled) return;
+      setLatencyMs(latency);
+      setQuotes({ ...next, ...etfQuotes });
     }
 
     poll();
@@ -81,11 +122,8 @@ function useTickerPrices() {
   }, []);
 
   return {
-    rows: TICKER_ROWS.map((r) => ({
-      sym: r.sym,
-      price: fmtTickerPrice(prices[r.symbol], r.dec),
-      chg: fmtTickerChg(changes[r.symbol]),
-    })),
+    rows: TICKER_ROWS.map((r) => toTickerRow(r, quotes)),
+    feed: feedStatus(TICKER_ROWS.map((r) => toTickerQuote(r, quotes)), latencyMs === null),
     latencyLabel: latencyMs == null ? '—' : `${latencyMs} ms`,
   };
 }
@@ -221,7 +259,8 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
 export default function Header({ page, setPage }) {
   const { theme, toggleTheme, dense, setPro, setSimple, lastVisitedByGroup, setLastVisited } = useApp();
   const themeLabel = theme === 'dark' ? 'DUNKEL' : 'HELL';
-  const { rows: ticker, latencyLabel } = useTickerPrices();
+  const { rows: ticker, latencyLabel, feed } = useTickerPrices();
+  const engine = useEngineStatus();
 
   return (
     <>
@@ -275,20 +314,23 @@ export default function Header({ page, setPage }) {
         </div>
       </div>
 
-      <div className="sc-ticker" style={{ display: 'flex', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
+      <div className="sc-ticker" style={{ display: 'flex', whiteSpace: 'nowrap', alignItems: 'center', gap: 0, background: 'var(--panel2)', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, height: 30, overflowX: 'auto', overflowY: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
           <div style={{ padding: '0 10px', color: 'var(--txt3)', letterSpacing: '0.08em', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>MÄRKTE</div>
           {ticker.map(t => (
-            <div key={t.sym} style={{ padding: '0 11px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
+            <div key={t.key} title={t.title} style={{ flexShrink: 0, padding: '0 11px', borderRight: '1px solid var(--line)', lineHeight: '29px' }}>
               <span style={{ color: 'var(--txt2)' }}>{t.sym}</span>{' '}
               <span style={{ color: 'var(--txt)' }}>{t.price}</span>{' '}
               <span style={{ color: 'var(--txt3)' }}>{t.chg}</span>
+              {t.staleSince && <span style={{ color: 'var(--neg)' }}> Stand {t.staleSince}</span>}
             </div>
           ))}
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderLeft: '1px solid var(--line)' }}>
-          <div style={{ padding: '0 11px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: 'var(--txt)' }}>LÄUFT</span></div>
+        {/* Sticky: must stay visible when outage notes make the ticker wider than the screen. */}
+        <div className="sc-ticker-status" style={{ display: 'flex', alignItems: 'center', height: '100%', borderLeft: '1px solid var(--line)', background: 'var(--panel2)', right: 0 }}>
+          <div title={engine.title} style={{ padding: '0 11px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
+          <div title={feed.title} style={{ padding: '0 11px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
           {/* Real round-trip time of the ticker's own price poll (see
               useTickerPrices) — was a static "12 ms" mockup value before;
               TICKS/S was removed outright rather than faked, since this app
