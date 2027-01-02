@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { handleTwelveDataRoute } from '../src/routes/twelvedata.js';
-import { fetchHistoricalCandles } from '../src/backtest/candles.js';
+import { fetchBacktestCandles } from '../src/backtest/candles.js';
 
 // Without an explicit timezone Twelve Data answers forex in Sydney time, which
 // shifted every bar by 10-11 hours and with it the session of each trade.
@@ -23,9 +23,10 @@ describe('Twelve Data candles are requested in UTC', () => {
     expect(urls[0].searchParams.get('timezone')).toBe('UTC');
   });
 
-  it('forex backtest', async () => {
+  it('forex backtest, in pages below the 5000-bar limit', async () => {
     const urls = stub();
-    await fetchHistoricalCandles('EURUSD', new Date('2027-01-01'), new Date('2027-01-02'), env, 'ict_sweep_mss');
-    expect(urls[0].searchParams.get('timezone')).toBe('UTC');
+    await fetchBacktestCandles('EURUSD', Date.parse('2026-10-01'), Date.parse('2026-12-30'), env);
+    expect(urls.map((u) => u.searchParams.get('start_date'))).toEqual(['2026-10-01 00:00:00', '2026-11-20 00:00:00']);
+    expect(urls.every((u) => u.searchParams.get('timezone') === 'UTC' && u.searchParams.get('interval') === '15min')).toBe(true);
   });
 });
