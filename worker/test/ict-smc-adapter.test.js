@@ -3,12 +3,9 @@ import {
   ADAPTERS,
   ADAPTER_WARMUP_BARS,
   PARTIAL_ADAPTERS,
-  ADAPTER_CONSTRAINTS,
   checkAdapterConstraint,
   getAdapterStatus,
 } from '../src/backtest/adapters.js';
-import { REAL_OHLC_STRATEGY_IDS, cryptoOhlcTimeframeForRange } from '../src/backtest/candles.js';
-import { runBacktest } from '../src/backtest/engine.js';
 import { getStrategy } from '../src/strategies/index.js';
 import { hashAdapterSource, generateInvalidationSql } from '../scripts/lib/logic-invalidation-sql.mjs';
 
@@ -232,8 +229,6 @@ describe('crypto_ict_smc adapter — registration, status and content hash', () 
       expect(typeof ADAPTERS[id]).toBe('function');
       expect(ADAPTER_WARMUP_BARS[id]).toBeGreaterThan(0);
       expect(typeof PARTIAL_ADAPTERS[id]).toBe('string');
-      expect(REAL_OHLC_STRATEGY_IDS.has(id)).toBe(true);
-      expect(ADAPTER_CONSTRAINTS[id]).toBeTruthy();
     }
   });
 
@@ -241,16 +236,15 @@ describe('crypto_ict_smc adapter — registration, status and content hash', () 
     expect(getAdapterStatus('crypto_ict_smc')).toBe('partial');
     expect(getAdapterStatus('crypto_ict_smc_sl')).toBe('partial');
     expect(PARTIAL_ADAPTERS.crypto_ict_smc).toMatch(/SMT/);
-    expect(PARTIAL_ADAPTERS.crypto_ict_smc).toMatch(/15m/);
-    expect(PARTIAL_ADAPTERS.crypto_ict_smc_sl).toMatch(/TRAILING SL NOT FAITHFUL/);
-    expect(PARTIAL_ADAPTERS.crypto_ict_smc).not.toMatch(/TRAILING SL NOT FAITHFUL/);
+    expect(PARTIAL_ADAPTERS.crypto_ict_smc_sl).toMatch(/ATR/);
+    expect(PARTIAL_ADAPTERS.crypto_ict_smc).not.toMatch(/ATR/);
   });
 
   it('the trailing-SL exit really is the generic ATR trail (documents the known gap the status relies on)', () => {
     const exit = getStrategy('crypto_ict_smc_sl').exit;
     expect(exit.mode).toBe('trailing');
     expect(exit.trailing.anchor).toBe('swing_point'); // declared...
-    // ...but engine.js's 'trailing' branch has no anchor lookup — only levels_trailing reads trailAnchorAt.
+    // ...but simulateCandles.js's 'trailing' branch has no anchor lookup — only levels_trailing reads trailAnchorAt.
   });
 
   it('the content hash covers the whole rule set, so a rule change invalidates stored runs', () => {
@@ -267,49 +261,10 @@ describe('crypto_ict_smc adapter — registration, status and content hash', () 
   });
 });
 
-describe('crypto_ict_smc — resolution / asset locks', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  const DAY = 86_400_000;
-  it('predicts the CoinGecko /ohlc interval from the fetch range (verified against the live API: days=30 -> 4h, days=90 -> 4d)', () => {
-    const end = new Date('2026-10-15T00:00:00Z');
-    const start = (days) => new Date(end.getTime() - days * DAY);
-    expect(cryptoOhlcTimeframeForRange(start(1), end)).toBe('30m');
-    expect(cryptoOhlcTimeframeForRange(start(7), end)).toBe('4h');
-    expect(cryptoOhlcTimeframeForRange(start(30), end)).toBe('4h');
-    expect(cryptoOhlcTimeframeForRange(start(31), end)).toBe('4d');
-    expect(cryptoOhlcTimeframeForRange(start(365), end)).toBe('4d');
-  });
-
-  it('allows 30m/4h on crypto and refuses 4d bars and non-crypto symbols', () => {
-    expect(checkAdapterConstraint('crypto_ict_smc', 'crypto', '4h')).toBeNull();
-    expect(checkAdapterConstraint('crypto_ict_smc', 'crypto', '30m')).toBeNull();
-    expect(checkAdapterConstraint('crypto_ict_smc_sl', 'crypto', '4d')).toMatchObject({ error: 'resolution_too_coarse' });
-    expect(checkAdapterConstraint('crypto_ict_smc', 'forex_index', null)).toMatchObject({ error: 'unsupported_asset_class' });
-    expect(checkAdapterConstraint('ict_sweep_mss', 'forex_index', '1d')).toBeNull(); // unconstrained strategies untouched
-  });
-
-  it('engine refuses a >30-day window before any candle fetch (no data is interpolated or faked)', async () => {
-    const fetchSpy = vi.fn(() => {
-      throw new Error('fetch must not be called');
-    });
-    vi.stubGlobal('fetch', fetchSpy);
-    const start = new Date(Date.now() - 90 * DAY).toISOString().slice(0, 10);
-    const res = await runBacktest({ strategyId: 'crypto_ict_smc', symbol: 'BTCUSDT', start }, {});
-    expect(res.error).toBe('resolution_too_coarse');
-    expect(res.timeframe).toBe('4d');
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it('engine refuses forex/index symbols for ICT/SMC', async () => {
-    const res = await runBacktest({ strategyId: 'crypto_ict_smc_sl', symbol: 'EURUSD' }, {});
-    expect(res.error).toBe('unsupported_asset_class');
-  });
-
-  it('engine lets a <=30-day window through to the candle fetch', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('stop after gate'))));
-    const start = new Date(Date.now() - 20 * DAY).toISOString().slice(0, 10);
-    const res = await runBacktest({ strategyId: 'crypto_ict_smc', symbol: 'BTCUSDT', start }, {});
-    expect(res.error).toBe('candle_fetch_failed');
+describe('crypto_ict_smc — asset lock', () => {
+  it('runs on crypto only; ict_sweep_mss is not restricted', () => {
+    expect(checkAdapterConstraint('crypto_ict_smc', 'crypto')).toBeNull();
+    expect(checkAdapterConstraint('crypto_ict_smc', 'forex_index')).toMatchObject({ error: 'unsupported_asset_class' });
+    expect(checkAdapterConstraint('ict_sweep_mss', 'forex_index')).toBeNull();
   });
 });

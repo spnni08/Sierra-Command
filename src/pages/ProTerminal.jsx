@@ -7,7 +7,7 @@ import { MARKETS } from '../data/markets';
 import { fetchBacktestRuns, fetchStrategies, fetchStrategyLogicVersions, fetchTrades, runBacktest } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
-import { pnlDisplay, fmtUsd } from '../lib/pnlFormat';
+import { pnlDisplay, fmtUsd, fmtClock, livePriceWarning } from '../lib/pnlFormat';
 import { normalizeSymbol } from '../lib/symbols';
 import { BACKTEST_ADAPTER_STATUS } from '../lib/backtestAdapters';
 import StatusPanel from '../api/StatusPanel';
@@ -63,8 +63,7 @@ function fmtEntryNum(v, dec = 2) {
 
 // Sums only the trades a live price was actually resolved for — an open
 // position with no live source (per useLiveTradePnl) contributes nothing
-// rather than being silently treated as 0, since that would understate a
-// mixed open-P/L total without saying so.
+// here; livePriceWarning() next to the total says that it is incomplete.
 function liveSum(livePnlValues) {
   const withPnl = livePnlValues.filter(Number.isFinite);
   if (withPnl.length === 0) return null;
@@ -222,6 +221,7 @@ export default function ProTerminal() {
   const entryNum = primaryTrade.entry;
   const tpPct = fmtSignedPct((parseDeNum(primaryTrade.tp) - entryNum) / entryNum);
   const slPct = fmtSignedPct((parseDeNum(primaryTrade.sl) - entryNum) / entryNum);
+  const priceWarning = livePriceWarning([...livePnl.values()]);
   const primaryPnl = pnlDisplay(livePnl.get(primaryTrade.id)?.pnl);
 
   const loadBacktests = useCallback(() => fetchBacktestRuns(), []);
@@ -350,6 +350,7 @@ export default function ProTerminal() {
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>
               {trades.length} offen · schwebend{' '}
               <span style={{ color: liveTotalColor(trades, livePnl) }}>{fmtSignedLivePnlTotal(trades.map(t => livePnl.get(t.id)?.pnl))}</span>
+              {priceWarning && <span style={{ color: 'var(--neg)' }}> · {priceWarning}</span>}
             </div>
           </div>
           <StatusPanel loading={openTradesQ.loading} error={openTradesQ.error} onRetry={openTradesQ.reload} />
@@ -359,14 +360,15 @@ export default function ProTerminal() {
               <div>SYMBOL</div><div>RICHTUNG</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div style={{ textAlign: 'right' }}>STRATEGIE</div><div style={{ textAlign: 'right' }}>P/L</div>
             </div>
             {trades.map((t) => {
-              const pnl = pnlDisplay(livePnl.get(t.id)?.pnl);
+              const live = livePnl.get(t.id);
+              const pnl = pnlDisplay(live?.pnl);
               return (
                 <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '5px 9px', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
                   <div style={{ color: 'var(--txt)' }}>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
                   <div data-label="Vol." style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
                   <div data-label="SL" style={{ textAlign: 'right' }}>{t.sl}</div><div data-label="TP" style={{ textAlign: 'right' }}>{t.tp}</div>
                   <div data-label="Strategie" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.strategy}</div>
-                  <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
+                  <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }} title={live?.stale ? `Alter Kurs, Stand ${fmtClock(live.asOf)}` : undefined}>{pnl.text}{live?.stale && ' *'}</div>
                 </div>
               );
             })}

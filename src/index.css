@@ -71,3 +71,8 @@ input { font: inherit; }
   .sc-trade-row > .sc-trade-pnl { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 12px; }
   .sc-cal-nav { min-height: 34px; min-width: 38px; }
 }
+
+/* Nicht am Handy: dort würde der Status die Kurse verdecken. */
+@media (min-width: 901px) {
+  .sc-ticker-status { position: sticky; }
+}
