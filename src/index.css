@@ -49,11 +49,14 @@ input { font: inherit; }
   }
 }
 
+.sc-only-mobile { display: none; }
+
 /* Handy-Ansicht. !important, weil die Layouts als Inline-Styles gesetzt sind. */
 @media (max-width: 768px) {
   #root { height: 100dvh; }
   .sc-shell { height: 100dvh !important; min-height: 0 !important; grid-template-rows: 38px 30px minmax(0, 1fr) !important; grid-template-columns: minmax(0, 1fr) !important; }
   .sc-footer, .sc-hide-mobile { display: none !important; }
+  .sc-only-mobile { display: block; }
   .sc-split { grid-template-columns: minmax(0, 1fr) !important; flex: none !important; }
   .sc-page-split { display: flex !important; flex-direction: column; overflow: auto !important; }
   .sc-page-split > * { flex: none; }

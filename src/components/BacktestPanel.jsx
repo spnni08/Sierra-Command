@@ -3,6 +3,7 @@ import { fetchStrategies, runBacktest } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { BACKTEST_ADAPTER_STATUS } from '../lib/backtestAdapters';
 import { fmtInt, fmtPct, fmtR, fmtUsd } from '../lib/statsFormat';
+import { marketLabel } from '../lib/symbols';
 import BacktestCompare from './BacktestCompare';
 import ErrorBoundary from './ErrorBoundary';
 import PnlChart from './PnlChart';
@@ -220,7 +221,7 @@ export default function BacktestPanel({ run, onRun }) {
           </Field>
           <Field label="Markt">
             <select value={symbol} onChange={(e) => set({ symbol: e.target.value })} style={inputStyle}>
-              {symbols.map((s) => <option key={s} value={s}>{s}</option>)}
+              {symbols.map((s) => <option key={s} value={s}>{marketLabel(s)}</option>)}
             </select>
           </Field>
         </div>

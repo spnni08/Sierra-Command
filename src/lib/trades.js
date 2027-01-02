@@ -10,10 +10,3 @@ export function tradePnl(trade, livePnl) {
 export function byClosedAtDesc(a, b) {
   return (b.closed_at ?? '').localeCompare(a.closed_at ?? '');
 }
-
-// Activity rows that belong to one of `trades`. System messages and rejected
-// signals have no related trade and are dropped.
-export function activityForTrades(activity, trades) {
-  const ids = new Set(trades.map((t) => t.id));
-  return activity.filter((a) => ids.has(a.related_trade_id));
-}

@@ -83,14 +83,17 @@ export async function login(username, password) {
   }
 }
 
-async function getJson(path, extraHeaders = {}) {
+async function getJson(path, extraHeaders) {
+  return (await getBody(path, extraHeaders)).data;
+}
+
+async function getBody(path, extraHeaders = {}) {
   const res = await fetch(`${BASE_URL}${path}`, { headers: { ...authHeaders(), ...extraHeaders } });
   if (res.status === 401) handleUnauthorized(path);
   if (!res.ok) {
-    throw Object.assign(new Error(`Worker antwortete mit ${res.status}`), { status: res.status });
+    throw Object.assign(new Error(`Server antwortete mit ${res.status}`), { status: res.status });
   }
-  const body = await res.json();
-  return body.data;
+  return res.json();
 }
 
 // Globale Limits, wie sie der Risk-Engine im Worker wirklich anwendet.
@@ -107,7 +110,7 @@ export async function putRiskSettings(patch) {
     body: JSON.stringify(patch),
   });
   if (res.status === 401) handleUnauthorized('/api/risk-settings');
-  if (!res.ok) throw new Error(`Worker antwortete mit ${res.status}`);
+  if (!res.ok) throw new Error(`Server antwortete mit ${res.status}`);
   return (await res.json()).data;
 }
 
@@ -125,6 +128,18 @@ export function fetchTrades(status, date) {
   const qs = params.toString() ? `?${params.toString()}` : '';
   return getJson(`/api/trades${qs}`);
 }
+
+// One page of the Log page's two lists ('/api/trades' or '/api/activity-log'):
+// { rows, total }. `filters`: { status, date, group: 'mt5'|'exchange', q }.
+export const LOG_PAGE_SIZE = 25;
+async function fetchLogPage(path, { page, ...filters }) {
+  const params = new URLSearchParams({ limit: LOG_PAGE_SIZE, offset: page * LOG_PAGE_SIZE });
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+  const body = await getBody(`${path}?${params}`);
+  return { rows: body.data, total: body.total ?? body.data.length };
+}
+export const fetchTradesPage = (options) => fetchLogPage('/api/trades', options);
+export const fetchActivityPage = (options) => fetchLogPage('/api/activity-log', options);
 
 // `date` composable with `source`, same convention as fetchTrades.
 export function fetchActivityLog(source, date) {
@@ -159,10 +174,10 @@ export async function runBacktest(strategyId, symbol, { start, end, options }) {
   try {
     body = await res.json();
   } catch {
-    throw new Error(`Worker antwortete mit ${res.status} (keine gültige JSON-Antwort)`);
+    throw new Error(`Server antwortete mit ${res.status} (keine gültige JSON-Antwort)`);
   }
   if (!res.ok && !body.error) {
-    throw new Error(`Worker antwortete mit ${res.status}`);
+    throw new Error(`Server antwortete mit ${res.status}`);
   }
   return body;
 }
@@ -260,7 +275,7 @@ export async function putStrategySettings(strategyId, settings) {
   });
   if (res.status === 401) handleUnauthorized('/api/strategy-settings');
   if (!res.ok) {
-    throw new Error(`Worker antwortete mit ${res.status}`);
+    throw new Error(`Server antwortete mit ${res.status}`);
   }
   const body = await res.json();
   return body.data;
@@ -326,7 +341,7 @@ export async function patchStrategyActive(strategyId, active) {
   });
   if (res.status === 401) handleUnauthorized('/api/strategies');
   if (!res.ok) {
-    throw new Error(`Worker antwortete mit ${res.status}`);
+    throw new Error(`Server antwortete mit ${res.status}`);
   }
   const body = await res.json();
   return body.data;

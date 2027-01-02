@@ -27,3 +27,16 @@ export function fmtBerlinShort(ts) {
 export function fmtBerlinDate(ts) {
   return fmt(ts, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+
+// How long a trade ran (until now, if it is still open): '45 min', '3 h 20 min',
+// '2 T 5 h'.
+export function fmtDuration(openedAt, closedAt) {
+  const start = parseDbTimestamp(openedAt).getTime();
+  const end = closedAt ? parseDbTimestamp(closedAt).getTime() : Date.now();
+  if (Number.isNaN(start) || Number.isNaN(end)) return '–';
+  const minutes = Math.max(0, Math.round((end - start) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ${minutes % 60} min`;
+  return `${Math.floor(hours / 24)} T ${hours % 24} h`;
+}

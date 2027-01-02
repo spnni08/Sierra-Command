@@ -3,7 +3,8 @@ import { useApp } from '../context/AppContext';
 import { fetchTrades, fetchStrategies, fetchBacktestRuns, fetchPnlCalendar } from '../api/client';
 import { berlinDateParts } from '../lib/berlinDay';
 import { fmtUsd } from '../lib/pnlFormat';
-import { parseDbTimestamp, fmtBerlinShort, fmtBerlinDate } from '../lib/dbTime';
+import { parseDbTimestamp, fmtBerlinShort, fmtBerlinDate, fmtDuration } from '../lib/dbTime';
+import { marketLabel } from '../lib/symbols';
 import { byClosedAtDesc } from '../lib/trades';
 import { useFetch } from '../api/useFetch';
 import PnlChart from '../components/PnlChart';
@@ -17,7 +18,7 @@ function fmtNum(v, dec = 2) {
 }
 function fmtPct(v) {
   if (v === null || v === undefined) return '—';
-  return (v * 100).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+  return (v * 100).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
 }
 
 // Per-strategy stats are joined from strategies + their latest backtest_runs
@@ -33,7 +34,7 @@ export function toStrategyStatRow(strategy, backtestRuns) {
     id: strategy.id,
     name: strategy.name,
     active: strategy.active,
-    symbol: latest?.symbol ?? '—',
+    symbol: latest ? marketLabel(latest.symbol) : '—',
     profitFactor: latest ? fmtNum(latest.profit_factor) : '—',
     sharpe: latest ? fmtNum(latest.sharpe) : '—',
     maxDrawdown: latest ? '−' + fmtPct(Math.abs(latest.max_drawdown)) : '—',
@@ -41,28 +42,14 @@ export function toStrategyStatRow(strategy, backtestRuns) {
   };
 }
 
-function fmtHours(openedAt, closedAt) {
-  const start = parseDbTimestamp(openedAt);
-  const end = parseDbTimestamp(closedAt);
-  const hrs = Math.max(0, (end - start) / 3_600_000);
-  return hrs.toFixed(1).replace('.', ',') + ' h';
-}
-
-// Some seeded/real trades rows carry EUR_USD instead of the rest of the
-// app's no-separator convention (EURUSD, BTCUSDT, SPX500) — normalized for
-// display only, not rewritten in the DB.
-function normalizeSymbol(sym) {
-  return String(sym ?? '').replace(/_/g, '');
-}
-
 function toClosedRow(t) {
   const neg = (t.pnl ?? 0) < 0;
   return {
     time: fmtBerlinShort(t.closed_at),
-    symbol: normalizeSymbol(t.symbol),
+    symbol: marketLabel(t.symbol),
     dir: t.direction === 'long' ? 'LONG' : 'SHORT',
     strategy: t.strategy_name || '—',
-    duration: fmtHours(t.opened_at, t.closed_at || t.opened_at),
+    duration: fmtDuration(t.opened_at, t.closed_at),
     pnl: fmtUsd(t.pnl),
     neg,
   };
@@ -145,6 +132,8 @@ export default function Dashboard({ goAutoSettings, goLog }) {
   // the latest one, clearly labeled with which strategy/symbol it's from.
   const latestBacktestRun = strategyStatsQ.data?.[1]?.[0] ?? null;
 
+  const latestBacktestName = strategyStats.find((s) => s.id === latestBacktestRun?.strategy_id)?.name ?? 'Frühere Strategie';
+
   const loadPnlCalendar = useCallback(() => fetchPnlCalendar(), []);
   const pnlCalendarQ = useFetch(loadPnlCalendar, [loadPnlCalendar], { pollMs: 30_000 });
 
@@ -177,17 +166,17 @@ export default function Dashboard({ goAutoSettings, goLog }) {
   // a number, per the same standard the backtest adapters used.
   const kpis = isBacktest
     ? [
-        { label: 'Endkapital (Backtest)', val: '—', sub: 'Nicht in backtest_runs gespeichert (nur Kennzahlen, kein Kapitalverlauf)' },
-        { label: 'Nettogewinn (Backtest)', val: '—', sub: 'Nicht in backtest_runs gespeichert' },
+        { label: 'Endkapital (Backtest)', val: '—', sub: 'Wird noch nicht gespeichert, nur die Kennzahlen' },
+        { label: 'Nettogewinn (Backtest)', val: '—', sub: 'Wird noch nicht gespeichert' },
         {
           label: 'Trefferquote (Backtest)',
           val: latestBacktestRun ? fmtPct(latestBacktestRun.win_rate) : '—',
           sub: latestBacktestRun
-            ? `${latestBacktestRun.strategy_id} · ${latestBacktestRun.symbol} · ${latestBacktestRun.trade_count ?? '—'} Trades`
+            ? `${latestBacktestName} · ${marketLabel(latestBacktestRun.symbol)} · ${latestBacktestRun.trade_count ?? '—'} Trades`
             : 'Noch keine Backtest-Daten',
         },
         {
-          label: 'Max. Drawdown (letzter Lauf)',
+          label: 'Max. Rückgang (letzter Lauf)',
           val: latestBacktestRun?.max_drawdown != null ? '−' + fmtPct(Math.abs(latestBacktestRun.max_drawdown)) : '—',
           sub: latestBacktestRun ? `Lauf vom ${fmtBerlinDate(latestBacktestRun.created_at)}` : 'Noch keine Backtest-Daten',
           accent: true,
@@ -198,7 +187,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         {
           label: 'Ergebnis heute',
           val: todayStats ? fmtUsd(todayStats.total) : '—',
-          sub: todayStats ? 'aus geschlossenen Trades (pnl-calendar)' : 'Keine Trades heute',
+          sub: todayStats ? 'aus geschlossenen Trades' : 'Keine Trades heute',
         },
         {
           label: 'Trefferquote 30 T.',
@@ -209,8 +198,8 @@ export default function Dashboard({ goAutoSettings, goLog }) {
       ];
 
   const equityTitle = isBacktest
-    ? 'Equity-Kurve · Backtest'
-    : `Kumulierte PnL · ${liveEquity.spanDays ?? '—'} Tage (realisierte Trades)`;
+    ? 'Ergebnis-Verlauf · Backtest'
+    : `Ergebnis-Verlauf · ${liveEquity.spanDays ?? '—'} Tage (geschlossene Trades)`;
 
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -251,7 +240,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           <div style={{ flex: 1, minHeight: 180, background: 'var(--chart)' }}>
             {isBacktest ? (
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>
-                Keine Kurve verfügbar — backtest_runs speichert nur Kennzahlen, keine Trade-für-Trade-Historie
+                Für gespeicherte Backtests gibt es noch keine Kurve. Im Pro-Terminal zeigt jeder neue Backtest seinen Verlauf.
               </div>
             ) : !closedQ.data ? null : liveEquity.curve.length > 0 ? (
               <PnlChart trades={liveEquity.curve} endAt={liveEquity.now} unit="$" />
@@ -264,7 +253,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         </div>
 
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL nach Quelle · aktueller Monat</div>
+          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Ergebnis nach Quelle · aktueller Monat</div>
           {!monthPnlBySource ? (
             <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)' }}>
               {pnlCalendarQ.loading ? 'Lade Daten…' : 'Keine Daten für diesen Monat'}
@@ -303,7 +292,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           </button>
           <button onClick={goLog} style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'transparent', border: 0, padding: '11px 12px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--txt)', textAlign: 'left' }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 600 }}>Log & PNL-Kalender</div>
+              <div style={{ fontSize: 12, fontWeight: 600 }}>Log & Ergebnis-Kalender</div>
               <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)', marginTop: 2 }}>Volle Historie, offene Trades, Tagesergebnisse</div>
             </div>
             <div style={{ color: 'var(--acc)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 14 }}>→</div>
@@ -331,7 +320,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           {!closedQ.loading && !closedQ.error && (
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
               <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '4px 12px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 560 }}>
-                <div>ZEIT</div><div>SYMBOL</div><div>RICHTUNG</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>DAUER</div><div style={{ textAlign: 'right' }}>ERGEBNIS</div>
+                <div>ZEIT</div><div>MARKT</div><div>RICHTUNG</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>DAUER</div><div style={{ textAlign: 'right' }}>ERGEBNIS</div>
               </div>
               {recentClosedTrades.map((t, i, arr) => (
                 <div key={i} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '110px 90px 70px 1fr 90px 90px', padding: '5px 12px', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', minWidth: 560 }}>

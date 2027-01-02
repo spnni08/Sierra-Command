@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchTrades, fetchActivityLog, fetchPnlCalendar } from '../api/client';
+import { fetchTradesPage, fetchActivityPage, fetchPnlCalendar, LOG_PAGE_SIZE } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
 import { pnlDisplay, fmtUsd } from '../lib/pnlFormat';
-import { parseDbTimestamp, fmtBerlinShort } from '../lib/dbTime';
-import { tradePnl, byClosedAtDesc, activityForTrades } from '../lib/trades';
-import { activityMark } from '../lib/activity';
+import { fmtBerlinShort, fmtDuration } from '../lib/dbTime';
+import { fmtPrice, fmtVolume } from '../lib/statsFormat';
+import { tradePnl } from '../lib/trades';
+import { marketLabel } from '../lib/symbols';
+import { activityMark, activityText } from '../lib/activity';
 import { todayBerlinDateStr, berlinDateParts, isValidDateStr } from '../lib/berlinDay';
 import StatusPanel from '../api/StatusPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
+import Pager from '../components/Pager';
 
 // Builds the calendar grid (leading blanks + one cell per day of the month)
 // from the real per-day PnL totals returned by /api/pnl-calendar.
@@ -46,11 +49,6 @@ const calNavBtn = {
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
-function fmtNum(v, dec = 2) {
-  if (v === null || v === undefined) return '—';
-  return Number(v).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-}
-
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -68,63 +66,70 @@ function fmtDeDate(dateStr) {
   return `${d}.${m}.${y}`;
 }
 
-function fmtDuration(openedAt, closedAt) {
-  if (!openedAt) return '—';
-  const start = parseDbTimestamp(openedAt);
-  if (Number.isNaN(start.getTime())) return '—';
-  const end = closedAt ? parseDbTimestamp(closedAt) : new Date();
-  const hrs = Math.max(0, (end - start) / 3_600_000);
-  return hrs.toFixed(2).replace('.', ',') + ' h';
-}
-
-// Backend `source` values (binance_*/oanda_*) collapse onto the same
-// exchange/mt5 grouping the UI's filter buttons already use.
-function sourceGroup(source) {
-  if (!source) return 'exchange';
-  return source.startsWith('oanda') ? 'mt5' : 'exchange';
-}
-
 function toRowTrade(t) {
   return {
     id: t.id,
     status: t.status,
     pnl: t.pnl,
-    symbol: t.symbol ?? '—',
+    symbol: t.symbol, // raw: useLiveTradePnl finds the price by it
+    market: marketLabel(t.symbol),
     direction: t.direction,
     entry: t.entry,
     volume: t.volume,
     dir: t.direction === 'long' ? 'LONG' : 'SHORT',
-    vol: fmtNum(t.volume, 2),
-    entryFmt: fmtNum(t.entry, Number(t.entry) < 50 ? 5 : 2),
-    sl: fmtNum(t.sl, Number(t.sl) < 50 ? 5 : 2),
-    tp: fmtNum(t.tp, Number(t.tp) < 50 ? 5 : 2),
+    vol: fmtVolume(t.volume),
+    entryFmt: fmtPrice(t.entry),
+    sl: fmtPrice(t.sl),
+    tp: fmtPrice(t.tp),
     strategy: t.strategy_name || '—',
     factor: '—',
+    when: t.status === 'closed' ? `geschlossen ${fmtBerlinShort(t.closed_at)}` : `offen seit ${fmtBerlinShort(t.opened_at)}`,
     duration: fmtDuration(t.opened_at, t.closed_at),
-    source: sourceGroup(t.source),
   };
 }
+
+const SOURCE_LABEL = { binance: 'Binance', oanda: 'MT5', system: 'System' };
 
 function toRowActivity(a) {
-  const srcLabel = { binance: 'BINANCE', oanda: 'MT5', system: 'SYSTEM' }[a.source] || a.source?.toUpperCase();
-  // Now joined server-side via related_trade_id -> trades -> signals ->
-  // strategies (see worker/src/routes/api.js's getActivityLog) — appended
-  // to the message rather than replacing it, since the message text itself
-  // isn't otherwise touched.
-  const text = a.strategy_name ? `${a.message} · ${a.strategy_name}` : a.message;
+  const text = activityText(a.message);
   return {
+    id: a.id,
     time: fmtBerlinShort(a.timestamp),
-    src: srcLabel,
+    src: SOURCE_LABEL[a.source] ?? a.source,
     mark: activityMark(a.message),
-    text,
-    source: a.source === 'system' ? 'system' : sourceGroup(a.source === 'oanda' ? 'oanda_demo' : 'binance_testnet'),
+    text: a.strategy_name ? `${text} · ${a.strategy_name}` : text,
   };
 }
 
+// The value, once it has not changed for `ms` (typing in the search field).
+function useDebounced(value, ms) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return settled;
+}
+
+// Page number of a list that starts over as soon as its filters change.
+function usePage(filterKey) {
+  const [state, setState] = useState({ filterKey, page: 0 });
+  const setPage = useCallback((page) => setState({ filterKey, page }), [filterKey]);
+  return [state.filterKey === filterKey ? state.page : 0, setPage];
+}
+
+const TRADE_COLUMNS = {
+  pro: '74px 74px 70px 92px 92px 92px minmax(130px, 1.4fr) 60px 84px minmax(96px, 1fr)',
+  simple: '90px 80px minmax(150px, 1fr) 190px 110px',
+};
+const TRADE_MIN_WIDTH = { pro: 960, simple: 680 };
+
 export default function LogPage() {
-  const { dense } = useApp();
+  const { dense, simple } = useApp();
   const [logStatus, setLogStatus] = useState('all');
   const [logSrc, setLogSrc] = useState('all');
+  const [searchText, setSearchText] = useState('');
+  const search = useDebounced(searchText.trim(), 300);
 
   // The active day filter ('YYYY-MM-DD', Europe/Berlin), synced to the
   // ?date= URL param via history.pushState/popstate (this app has no
@@ -152,13 +157,22 @@ export default function LogPage() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // "Einfach" has no source filter, so a choice made before must not stay on
+  // invisibly.
+  const group = simple || logSrc === 'all' ? '' : logSrc;
+  const status = logStatus === 'all' ? '' : logStatus;
+  const filterKey = [status, group, dateFilter ?? '', search].join('|');
+  const [tradesPage, setTradesPage] = usePage(filterKey);
+  const [activityPage, setActivityPage] = usePage(filterKey);
+
   const loadTrades = useCallback(
-    () => fetchTrades(logStatus === 'all' ? undefined : logStatus, dateFilter || undefined),
-    [logStatus, dateFilter]
+    () => fetchTradesPage({ status, group, date: dateFilter, q: search, page: tradesPage }),
+    [status, group, dateFilter, search, tradesPage]
   );
+  // With OFFEN/GESCHLOSSEN only the rows about such trades.
   const loadActivity = useCallback(
-    () => fetchActivityLog(undefined, dateFilter || undefined),
-    [dateFilter]
+    () => (simple ? Promise.resolve({ rows: [], total: 0 }) : fetchActivityPage({ status, group, date: dateFilter, q: search, page: activityPage })),
+    [simple, status, group, dateFilter, search, activityPage]
   );
   const loadPnlCalendar = useCallback(() => fetchPnlCalendar(calMonth?.year, calMonth?.month), [calMonth]);
   // All three polled — trades/activity so new events show up without a
@@ -167,34 +181,12 @@ export default function LogPage() {
   const activityQ = useFetch(loadActivity, [loadActivity], { pollMs: 20_000 });
   const calendarQ = useFetch(loadPnlCalendar, [loadPnlCalendar], { pollMs: 30_000 });
 
-  // The backend already returns exactly the status/date-matching rows (see
-  // worker/src/routes/api.js's getTrades) — logStatus is no longer
-  // re-applied client-side here. Doing so used to unconditionally empty
-  // this table whenever "GESCHLOSSEN" was selected, since closed trades
-  // were never even fetched (fixed above) — keeping a redundant client-side
-  // status filter around would silently reintroduce that same bug class on
-  // any future change to loadTrades.
-  const openTrades = useMemo(() => {
-    const raw = Array.isArray(tradesQ.data) ? tradesQ.data : [];
-    const rows = (logStatus === 'closed' ? [...raw].sort(byClosedAtDesc) : raw).map(toRowTrade);
-    return rows.filter(t => {
-      if (logSrc === 'mt5' && t.source !== 'mt5') return false;
-      if (logSrc === 'exchange' && t.source !== 'exchange') return false;
-      return true;
-    });
-  }, [tradesQ.data, logStatus, logSrc]);
-
-  const activityLog = useMemo(() => {
-    const raw = Array.isArray(activityQ.data) ? activityQ.data : [];
-    // OFFEN/GESCHLOSSEN: only the rows about the trades listed above, not
-    // every system message. Those trades already match the source filter.
-    if (logStatus !== 'all') return activityForTrades(raw, openTrades).map(toRowActivity);
-    return raw.map(toRowActivity).filter(a => {
-      if (logSrc === 'mt5' && a.source !== 'mt5') return false;
-      if (logSrc === 'exchange' && a.source !== 'exchange') return false;
-      return true;
-    });
-  }, [activityQ.data, openTrades, logStatus, logSrc]);
+  // Filters, search and paging happen on the server (worker/src/routes/api.js),
+  // so the lists below hold just the page that is shown.
+  const trades = useMemo(() => (tradesQ.data?.rows ?? []).map(toRowTrade), [tradesQ.data]);
+  const tradesTotal = tradesQ.data?.total ?? 0;
+  const activityLog = useMemo(() => (activityQ.data?.rows ?? []).map(toRowActivity), [activityQ.data]);
+  const activityTotal = activityQ.data?.total ?? 0;
 
   const calRaw = useMemo(() => {
     if (!calendarQ.data) return [];
@@ -217,12 +209,15 @@ export default function LogPage() {
     const d = new Date(Date.UTC(shownMonth.year, shownMonth.month - 1 + delta, 1));
     setCalMonth({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 });
   };
-  const livePnl = useLiveTradePnl(openTrades.filter(t => t.status !== 'closed'));
-  const tradesPanelLabel = dateFilter
-    ? `Trades · ${fmtDeDate(dateFilter)}`
-    : logStatus === 'open' ? 'Offene Trades · vollständig'
-    : logStatus === 'closed' ? 'Geschlossene Trades · vollständig'
-    : 'Alle Trades · vollständig';
+  const livePnl = useLiveTradePnl(trades.filter(t => t.status !== 'closed'));
+  const tradesPanelLabel =
+    (logStatus === 'open' ? 'Offene Trades' : logStatus === 'closed' ? 'Geschlossene Trades' : 'Alle Trades')
+    + (dateFilter ? ` · ${fmtDeDate(dateFilter)}` : '');
+  const nothingFound = (what) =>
+    `Keine ${what}${dateFilter ? ` am ${fmtDeDate(dateFilter)}` : ''}${search ? ` zu „${search}“` : ''}.`;
+  const columns = TRADE_COLUMNS[simple ? 'simple' : 'pro'];
+  const minWidth = TRADE_MIN_WIDTH[simple ? 'simple' : 'pro'];
+  const right = { textAlign: 'right' };
 
   return (
     <div style={{ height: '100%', overflow: 'auto', background: 'var(--line)', display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -233,6 +228,7 @@ export default function LogPage() {
           <button onClick={() => setLogStatus('open')} style={segBtn(logStatus === 'open')}>OFFEN</button>
           <button onClick={() => setLogStatus('closed')} style={segBtn(logStatus === 'closed')}>GESCHLOSSEN</button>
         </div>
+        {!simple && <>
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
         <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Quelle</div>
         <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
@@ -240,6 +236,7 @@ export default function LogPage() {
           <button onClick={() => setLogSrc('mt5')} style={segBtn(logSrc === 'mt5')}>MT5</button>
           <button onClick={() => setLogSrc('exchange')} style={segBtn(logSrc === 'exchange')}>KRAKEN/BINANCE</button>
         </div>
+        </>}
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
         <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Tag</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'IBM Plex Mono',monospace", fontSize: 10 }}>
@@ -257,60 +254,74 @@ export default function LogPage() {
             <button onClick={() => applyDateFilter(null)} style={segBtn(false, true)}>FILTER ENTFERNEN</button>
           )}
         </div>
-        <div style={{ flex: 1 }} />
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt3)' }}>{openTrades.length} {openTrades.length === 1 ? 'Trade' : 'Trades'} · {activityLog.length} {activityLog.length === 1 ? 'Logzeile' : 'Logzeilen'}</div>
+        <input
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Trades suchen"
+          title="Nach Markt, Strategie oder Richtung suchen, zum Beispiel: BTC/USD long"
+          aria-label="Trades und Aktivität durchsuchen"
+          style={{ flex: '1 1 200px', maxWidth: 320, minWidth: 0, fontFamily: 'inherit', fontSize: 12, padding: '4px 8px', background: 'var(--panel3)', border: `1px solid ${search ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
+        />
       </div>
 
-      <div className="sc-split" style={{ display: 'grid', gridTemplateColumns: dense ? '1fr 320px' : '1fr 280px', gap: 1, background: 'var(--line)', flex: 1, minHeight: 0 }}>
-        <div className="sc-stack" style={{ display: 'grid', gridTemplateRows: 'auto 1fr', gap: 1, background: 'var(--line)', minHeight: 0 }}>
+      <div className="sc-split" style={{ display: 'grid', gridTemplateColumns: dense ? '1fr 320px' : '1fr 280px', gap: 1, background: 'var(--line)', flex: '1 0 auto' }}>
+        <div className="sc-stack" style={{ display: 'grid', gridTemplateRows: simple ? '1fr' : 'auto 1fr', gap: 1, background: 'var(--line)', minWidth: 0 }}>
           <ErrorBoundary>
           <div style={{ background: 'var(--panel)' }}>
-            <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{tradesPanelLabel}</div>
-            <StatusPanel loading={tradesQ.loading} error={tradesQ.error} onRetry={tradesQ.reload} />
-            {!tradesQ.loading && !tradesQ.error && openTrades.length === 0 && (
-              <div style={{ padding: '14px 12px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>
-                {dateFilter ? `Keine Trades am ${fmtDeDate(dateFilter)}.` : 'Keine Trades.'}
-              </div>
+            <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>{tradesPanelLabel} ({tradesTotal.toLocaleString('de-DE')})</div>
+            <StatusPanel loading={tradesQ.loading && !tradesQ.data} error={tradesQ.error} onRetry={tradesQ.reload} />
+            {tradesQ.data && !tradesQ.error && trades.length === 0 && (
+              <div style={{ padding: '14px 12px', fontSize: 12, color: 'var(--txt2)' }}>{nothingFound('Trades')}</div>
             )}
-            {!tradesQ.loading && !tradesQ.error && openTrades.length > 0 && (
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
-                <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
-                  <div>SYMBOL</div><div>RICHT.</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>FAKTOR</div><div style={{ textAlign: 'right' }}>LAUFZEIT</div><div style={{ textAlign: 'right' }}>P/L</div>
+            {!tradesQ.error && trades.length > 0 && (
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto', opacity: tradesQ.loading ? 0.5 : 1 }}>
+                <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: columns, gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth }}>
+                  <div>MARKT</div><div>RICHTUNG</div>
+                  {simple ? <><div>STRATEGIE</div><div>ZEIT</div></> : <>
+                    <div style={right}>MENGE</div><div style={right}>EINSTIEG</div><div style={right}>STOP</div><div style={right}>ZIEL</div><div>STRATEGIE</div><div style={right}>FAKTOR</div><div style={right}>LAUFZEIT</div>
+                  </>}
+                  <div style={right}>ERGEBNIS</div>
                 </div>
-                {openTrades.map((t) => {
+                {trades.map((t) => {
                   const pnl = pnlDisplay(tradePnl(t, livePnl));
                   return (
-                    <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
-                      <div style={{ color: 'var(--txt)' }}>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
-                      <div data-label="Vol." style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
-                      <div data-label="SL" style={{ textAlign: 'right' }}>{t.sl}</div><div data-label="TP" style={{ textAlign: 'right' }}>{t.tp}</div>
-                      <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
-                      <div className="sc-hide-mobile" style={{ textAlign: 'right', color: 'var(--acc)' }}>{t.factor}</div>
-                      <div data-label="Laufzeit" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
+                    <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: columns, gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)', minWidth }}>
+                      <div style={{ color: 'var(--txt)' }}>{t.market}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
+                      {simple ? <>
+                        <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
+                        <div data-label="Zeit" style={{ color: 'var(--txt2)' }}>{t.when}</div>
+                      </> : <>
+                        <div data-label="Menge" style={right}>{t.vol}</div><div data-label="Einstieg" style={right}>{t.entryFmt}</div>
+                        <div data-label="Stop" style={right}>{t.sl}</div><div data-label="Ziel" style={right}>{t.tp}</div>
+                        <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
+                        <div className="sc-hide-mobile" style={{ textAlign: 'right', color: 'var(--acc)' }}>{t.factor}</div>
+                        <div data-label="Laufzeit" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
+                      </>}
                       <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
                     </div>
                   );
                 })}
               </div>
             )}
+            {!tradesQ.error && <Pager page={tradesPage} pageSize={LOG_PAGE_SIZE} total={tradesTotal} onPage={setTradesPage} />}
           </div>
           </ErrorBoundary>
 
+          {!simple && (
           <ErrorBoundary>
           <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>
-              {logStatus !== 'all' ? 'Aktivität zu diesen Trades' : 'Aktivitäts-Historie'}{dateFilter ? ` · ${fmtDeDate(dateFilter)}` : ''}
+              {logStatus !== 'all' ? 'Aktivität zu diesen Trades' : 'Aktivitäts-Historie'}{dateFilter ? ` · ${fmtDeDate(dateFilter)}` : ''} ({activityTotal.toLocaleString('de-DE')})
             </div>
-            <StatusPanel loading={activityQ.loading} error={activityQ.error} onRetry={activityQ.reload} />
-            {!activityQ.loading && !activityQ.error && activityLog.length === 0 && (
-              <div style={{ padding: '14px 10px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)' }}>
-                {dateFilter ? `Keine Log-Einträge am ${fmtDeDate(dateFilter)}.` : 'Keine Log-Einträge.'}
-              </div>
+            <StatusPanel loading={activityQ.loading && !activityQ.data} error={activityQ.error} onRetry={activityQ.reload} />
+            {activityQ.data && !activityQ.error && activityLog.length === 0 && (
+              <div style={{ padding: '14px 10px', fontSize: 12, color: 'var(--txt2)' }}>{nothingFound('Log-Einträge')}</div>
             )}
-            {!activityQ.loading && !activityQ.error && activityLog.length > 0 && (
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, lineHeight: 1.9, padding: '7px 10px', overflow: 'auto', flex: 1, minHeight: 0 }}>
-                {activityLog.map((a, i) => (
-                  <div key={i} style={{ borderBottom: '1px solid var(--line)', padding: '3px 0', color: 'var(--txt2)' }}>
+            {!activityQ.error && activityLog.length > 0 && (
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, lineHeight: 1.9, padding: '7px 10px', opacity: activityQ.loading ? 0.5 : 1 }}>
+                {activityLog.map((a) => (
+                  <div key={a.id} style={{ borderBottom: '1px solid var(--line)', padding: '3px 0', color: 'var(--txt2)', overflowWrap: 'anywhere' }}>
                     <span style={{ color: 'var(--txt3)' }}>{a.time}</span>{' '}
                     <span style={{ color: 'var(--txt3)', width: 52, display: 'inline-block' }}>{a.src}</span>{' '}
                     <span style={{ color: a.mark === '·' ? 'var(--txt3)' : 'var(--acc)' }}>{a.mark}</span> {a.text}
@@ -318,13 +329,15 @@ export default function LogPage() {
                 ))}
               </div>
             )}
+            {!activityQ.error && <Pager page={activityPage} pageSize={LOG_PAGE_SIZE} total={activityTotal} onPage={setActivityPage} />}
           </div>
           </ErrorBoundary>
+          )}
         </div>
 
         <ErrorBoundary>
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL-Kalender</div>
+          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>Ergebnis-Kalender</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 0' }}>
             <button onClick={() => shiftMonth(-1)} aria-label="Vorheriger Monat" title="Vorheriger Monat" className="sc-cal-nav" style={calNavBtn}>‹</button>
             <button onClick={() => shiftMonth(1)} disabled={isCurrentMonth} aria-label="Nächster Monat" title="Nächster Monat" className="sc-cal-nav" style={{ ...calNavBtn, opacity: isCurrentMonth ? 0.35 : 1, cursor: isCurrentMonth ? 'default' : 'pointer' }}>›</button>
@@ -371,13 +384,15 @@ export default function LogPage() {
           </div>
           )}
           <div style={{ padding: '10px 12px', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{highlightedDay ? `Tag ${highlightedDay} · nach Quelle` : 'Kein Tag ausgewählt'}</div>
+            <div style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>{highlightedDay ? `Ergebnis am ${highlightedDay}.${simple ? '' : ' nach Quelle'}` : 'Kein Tag ausgewählt'}</div>
+            {!simple && <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
               <div style={{ width: 9, height: 9, background: 'var(--txt2)' }} /><div style={{ flex: 1, color: 'var(--txt2)' }}>MT5</div><div>{selDay ? fmtUsd(selDay.mt5) : '—'}</div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
               <div style={{ width: 9, height: 9, background: 'var(--acc)' }} /><div style={{ flex: 1, color: 'var(--txt2)' }}>Kraken/Binance</div><div>{selDay ? fmtUsd(selDay.exch) : '—'}</div>
             </div>
+            </>}
             <div style={{ display: 'flex', alignItems: 'center', paddingTop: 5, borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
               <div style={{ flex: 1, color: 'var(--txt2)' }}>Gesamt</div><div style={{ fontWeight: 600 }}>{selDay ? fmtUsd(selDay.total) : '—'}</div>
             </div>

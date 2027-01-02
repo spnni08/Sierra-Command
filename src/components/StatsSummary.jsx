@@ -17,7 +17,7 @@ function Figure({ label, value, sub }) {
 
 // Total over the current strategies, with the normal and the "(SL)" trade of
 // one signal counted once.
-export function StatsTotal({ summary, isBacktest }) {
+export function StatsTotal({ summary, isBacktest, simple }) {
   const { total } = summary;
   if (total.tradeCount === 0) return null;
   const costNote = isBacktest ? null
@@ -28,12 +28,12 @@ export function StatsTotal({ summary, isBacktest }) {
     <div style={{ background: 'var(--panel)', padding: '11px 12px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 28px' }}>
         <Figure label="Handelsideen" value={fmtInt(total.ideaCount)} sub={`aus ${num(total.tradeCount)} Trades`} />
-        <Figure label="Ergebnis" value={fmtR(total.pnlTotalR)} sub={fmtUsd(total.pnlTotalUsd)} />
+        <Figure label="Ergebnis" value={simple ? fmtUsd(total.pnlTotalUsd) : fmtR(total.pnlTotalR)} sub={simple ? undefined : fmtUsd(total.pnlTotalUsd)} />
         <Figure label="Trefferquote" value={fmtPct(total.winRate)} />
-        <Figure label="Erwartung je Idee" value={fmtR(total.expectancyR)} />
+        {!simple && <Figure label="Erwartung je Idee" value={fmtR(total.expectancyR)} />}
       </div>
       <div style={{ fontSize: 11, color: 'var(--txt2)', marginTop: 8 }}>
-        Normale und SL-Variante desselben Signals zählen hier als eine Idee. R ist der Durchschnitt beider Varianten, Dollar die Summe. {costNote}
+        Normale und SL-Variante desselben Signals zählen hier als eine Idee. {!simple && 'R ist der Durchschnitt beider Varianten, Dollar die Summe. '}{costNote}
       </div>
     </div>
   );
@@ -69,7 +69,7 @@ export function FormerTrades({ summary }) {
         <div style={{ ...mono, fontSize: 10, overflowX: 'auto', marginTop: 8 }}>
           <div style={{ display: 'grid', gridTemplateColumns: FORMER_COLUMNS, gap: 8, padding: '4px 12px', minWidth: 800, color: 'var(--txt3)', borderBottom: '1px solid var(--line)' }}>
             <div>STRATEGIE</div>
-            {['TRADES', 'IDEEN', 'ERGEBNIS', 'IN DOLLAR', 'WINRATE', 'LETZTER TRADE'].map((h) => <div key={h} style={{ textAlign: 'right' }}>{h}</div>)}
+            {['TRADES', 'IDEEN', 'ERGEBNIS', 'IN DOLLAR', 'TREFFERQUOTE', 'LETZTER TRADE'].map((h) => <div key={h} style={{ textAlign: 'right' }}>{h}</div>)}
           </div>
           {former.map((f) => (
             <div key={f.strategyId ?? '-'} style={{ display: 'grid', gridTemplateColumns: FORMER_COLUMNS, gap: 8, padding: '6px 12px', minWidth: 800, borderBottom: '1px solid var(--line)' }}>

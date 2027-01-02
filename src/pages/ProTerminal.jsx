@@ -10,14 +10,11 @@ import { fetchTrades } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
 import { pnlDisplay, fmtUsd, fmtClock, livePriceWarning } from '../lib/pnlFormat';
-import { normalizeSymbol } from '../lib/symbols';
+import { fmtPrice, fmtVolume } from '../lib/statsFormat';
+import { fmtDuration } from '../lib/dbTime';
+import { marketLabel, sameMarket } from '../lib/symbols';
 import StatusPanel from '../api/StatusPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
-
-function fmtEntryNum(v, dec = 2) {
-  if (v === null || v === undefined) return '—';
-  return Number(v).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-}
 
 // Sums only the trades a live price was actually resolved for — an open
 // position with no live source (per useLiveTradePnl) contributes nothing
@@ -40,29 +37,23 @@ function liveTotalColor(trades, livePnl) {
   return sum > 0 ? 'var(--pos)' : 'var(--neg)';
 }
 
-function fmtOpenDuration(openedAt) {
-  if (!openedAt) return '—';
-  const start = new Date(openedAt.replace(' ', 'T') + 'Z');
-  if (Number.isNaN(start.getTime())) return '—';
-  const hrs = Math.max(0, (new Date() - start) / 3_600_000);
-  return hrs.toFixed(2).replace('.', ',') + ' h';
-}
-
-
 function toOpenTradeRow(t) {
   return {
     id: t.id,
-    symbol: normalizeSymbol(t.symbol ?? ''),
+    symbol: t.symbol,
+    market: marketLabel(t.symbol),
     direction: t.direction,
     entry: t.entry,
     volume: t.volume,
     dir: t.direction === 'long' ? 'LONG' : 'SHORT',
-    vol: fmtEntryNum(t.volume, 2),
-    entryFmt: fmtEntryNum(t.entry, Number(t.entry) < 50 ? 5 : 2),
-    sl: fmtEntryNum(t.sl, Number(t.sl) < 50 ? 5 : 2),
-    tp: fmtEntryNum(t.tp, Number(t.tp) < 50 ? 5 : 2),
+    sl: t.sl,
+    tp: t.tp,
+    vol: fmtVolume(t.volume),
+    entryFmt: fmtPrice(t.entry),
+    slFmt: fmtPrice(t.sl),
+    tpFmt: fmtPrice(t.tp),
     strategy: t.strategy_name || '—', // now joined server-side: trades -> signals -> strategies
-    duration: fmtOpenDuration(t.opened_at),
+    duration: fmtDuration(t.opened_at),
   };
 }
 
@@ -95,14 +86,46 @@ function stepBtnStyle(disabled) {
   };
 }
 
-function parseDeNum(s) {
-  if (!s) return NaN;
-  return parseFloat(String(s).replace(/\./g, '').replace(',', '.'));
+// Distance of stop or target from the entry, in percent of the entry.
+function fmtDistance(level, entry) {
+  if (!Number.isFinite(level) || !Number.isFinite(entry)) return '–';
+  const s = (Math.abs(level - entry) / entry * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (level >= entry ? '+' : '−') + s + ' %';
 }
-function fmtSignedPct(v) {
-  if (!Number.isFinite(v)) return '—';
-  const s = (v * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (v >= 0 ? '+' : '') + s + '%';
+
+// Entry, stop and target of the open trades in the market the chart shows. The
+// free TradingView embed can't draw them as lines (that needs the paid Advanced
+// Charts Library), so they stand below it.
+function ChartTrades({ market, trades, livePnl, ready, onMarket }) {
+  const here = trades.filter((t) => sameMarket(t.symbol, market.sym));
+  const elsewhere = MARKETS.filter((m) => m.sym !== market.sym && trades.some((t) => sameMarket(t.symbol, m.sym)));
+  const strip = { display: 'flex', alignItems: 'center', gap: '4px 16px', padding: '5px 9px', borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, background: 'var(--panel2)', flexWrap: 'wrap', color: 'var(--txt2)' };
+  const val = { color: 'var(--txt)' };
+  if (!ready) return null;
+  if (here.length === 0) {
+    return (
+      <div style={strip}>
+        <div>Kein offener Trade in {market.label}.</div>
+        {elsewhere.length > 0 && <div>Offen in:</div>}
+        {elsewhere.map((m) => <button key={m.sym} onClick={() => onMarket(m.sym)} style={{ ...tfStyle(false), borderLeft: '1px solid var(--line2)' }}>{m.label}</button>)}
+      </div>
+    );
+  }
+  return here.map((t) => {
+    const pnl = pnlDisplay(livePnl.get(t.id)?.pnl);
+    return (
+      <div key={t.id} style={strip}>
+        <div style={val}>{t.market} {t.dir}</div>
+        <div>EINSTIEG <span style={val}>{t.entryFmt}</span></div>
+        <div>ZIEL <span style={val}>{t.tpFmt}</span> ({fmtDistance(t.tp, t.entry)})</div>
+        <div>STOP <span style={val}>{t.slFmt}</span> ({fmtDistance(t.sl, t.entry)})</div>
+        <div>STRATEGIE <span style={val}>{t.strategy}</span></div>
+        <div>ERGEBNIS <span style={{ color: pnl.color, fontWeight: 600 }}>{pnl.text}</span></div>
+        <div>LAUFZEIT <span style={val}>{t.duration}</span></div>
+        {market.etf && <div>Preise des ETF {market.etf}, nicht des Index</div>}
+      </div>
+    );
+  });
 }
 
 export default function ProTerminal() {
@@ -119,12 +142,7 @@ export default function ProTerminal() {
     [openTradesQ.data]
   );
   const livePnl = useLiveTradePnl(trades);
-  const primaryTrade = trades[0] ?? { id: null, entry: NaN, entryFmt: '—', tp: '—', sl: '—', strategy: '—', duration: '—' };
-  const entryNum = primaryTrade.entry;
-  const tpPct = fmtSignedPct((parseDeNum(primaryTrade.tp) - entryNum) / entryNum);
-  const slPct = fmtSignedPct((parseDeNum(primaryTrade.sl) - entryNum) / entryNum);
   const priceWarning = livePriceWarning([...livePnl.values()]);
-  const primaryPnl = pnlDisplay(livePnl.get(primaryTrade.id)?.pnl);
 
   // Result of the last backtest started on this page (see BacktestPanel).
   const [run, setRun] = useState(null);
@@ -158,7 +176,7 @@ export default function ProTerminal() {
             {backtestShown ? (
               <>
                 <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'var(--txt2)' }}>
-                  {run.run.symbol} · {trade ? `Trade ${selected + 1} von ${run.trades.length}` : `${run.trades.length} ${run.trades.length === 1 ? 'Einstieg' : 'Einstiege'}`}
+                  {marketLabel(run.run.symbol)} · {trade ? `Trade ${selected + 1} von ${run.trades.length}` : `${run.trades.length} ${run.trades.length === 1 ? 'Einstieg' : 'Einstiege'}`}
                 </div>
                 <div style={{ flex: 1 }} />
                 {trade && (
@@ -188,20 +206,8 @@ export default function ProTerminal() {
               ? <BacktestChart candles={run.candles} trades={run.trades} selected={selected} onSelect={setSelected} />
               : <TradingViewWidget symbol={activeSym} interval={activeTf} />}
           </div>
-          {/* The free TradingView embed can't render TP/SL lines on the chart itself
-              (no chart-internals access outside the paid Advanced Charts Library), so
-              Entry/SL/TP are shown here as a badge row instead — values pulled from the
-              same "Aktuelle Trades" table below (primaryTrade), never re-entered. */}
           {!backtestShown && (
-          <div style={{ display: 'flex', gap: 16, padding: '5px 9px', borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, background: 'var(--panel2)', flexWrap: 'wrap' }}>
-            <div style={{ color: 'var(--txt2)' }}>EINSTIEG <span style={{ color: 'var(--txt)' }}>{primaryTrade.entryFmt}</span></div>
-            <div style={{ color: 'var(--txt2)' }}>TP <span style={{ color: 'var(--txt)' }}>{primaryTrade.tp}</span> <span style={{ color: 'var(--txt3)' }}>({tpPct})</span></div>
-            <div style={{ color: 'var(--txt2)' }}>SL <span style={{ color: 'var(--txt)' }}>{primaryTrade.sl}</span> <span style={{ color: 'var(--txt3)' }}>({slPct})</span></div>
-            <div style={{ color: 'var(--txt2)' }}>STRATEGIE <span style={{ color: 'var(--txt)' }}>{primaryTrade.strategy}</span></div>
-            <div style={{ color: 'var(--txt2)' }}>P/L <span style={{ color: primaryPnl.color, fontWeight: 600 }}>{primaryPnl.text}</span></div>
-            <div style={{ flex: 1 }} />
-            <div style={{ color: 'var(--txt2)' }}>LAUFZEIT <span style={{ color: 'var(--txt)' }}>{primaryTrade.duration}</span></div>
-          </div>
+            <ChartTrades market={MARKETS.find((m) => m.sym === activeSym)} trades={trades} livePnl={livePnl} ready={!!openTradesQ.data} onMarket={setActiveSym} />
           )}
         </div>
 
@@ -228,16 +234,16 @@ export default function ProTerminal() {
           {!openTradesQ.loading && !openTradesQ.error && (
           <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
             <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '4px 9px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
-              <div>SYMBOL</div><div>RICHTUNG</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div style={{ textAlign: 'right' }}>STRATEGIE</div><div style={{ textAlign: 'right' }}>P/L</div>
+              <div>MARKT</div><div>RICHTUNG</div><div style={{ textAlign: 'right' }}>MENGE</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>STOP</div><div style={{ textAlign: 'right' }}>ZIEL</div><div style={{ textAlign: 'right' }}>STRATEGIE</div><div style={{ textAlign: 'right' }}>ERGEBNIS</div>
             </div>
             {trades.map((t) => {
               const live = livePnl.get(t.id);
               const pnl = pnlDisplay(live?.pnl);
               return (
                 <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '78px 62px 56px 88px 88px 88px 1fr 84px', padding: '5px 9px', borderBottom: '1px solid var(--line)', minWidth: 640 }}>
-                  <div style={{ color: 'var(--txt)' }}>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
-                  <div data-label="Vol." style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
-                  <div data-label="SL" style={{ textAlign: 'right' }}>{t.sl}</div><div data-label="TP" style={{ textAlign: 'right' }}>{t.tp}</div>
+                  <div style={{ color: 'var(--txt)' }}>{t.market}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
+                  <div data-label="Menge" style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
+                  <div data-label="Stop" style={{ textAlign: 'right' }}>{t.slFmt}</div><div data-label="Ziel" style={{ textAlign: 'right' }}>{t.tpFmt}</div>
                   <div data-label="Strategie" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.strategy}</div>
                   <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }} title={live?.stale ? `Alter Kurs, Stand ${fmtClock(live.asOf)}` : undefined}>{pnl.text}{live?.stale && ' *'}</div>
                 </div>

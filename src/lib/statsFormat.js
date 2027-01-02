@@ -18,12 +18,12 @@ export function fmtPct(v, dec = 1) {
 export function fmtR(v, dec = 2) {
   if (v === null || v === undefined) return '–';
   const s = Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  return (v >= 0 ? '+' : '−') + s + 'R';
+  return (v >= 0 ? '+' : '−') + s + ' R';
 }
 // Unsigned ratio (planned RR — always a positive |TP-distance|/|SL-distance|).
 export function fmtRatio(v, dec = 2) {
   if (v === null || v === undefined) return '–';
-  return v.toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + 'R';
+  return v.toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' R';
 }
 export function fmtInt(v) {
   if (v === null || v === undefined) return '–';
@@ -37,6 +37,11 @@ export function fmtPrice(v, dec) {
   if (v === null || v === undefined) return '–';
   const decimals = dec ?? (Math.abs(v) < 50 ? 5 : 2);
   return v.toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+// Position size: crypto sizes can be far below 1, so up to four decimals.
+export function fmtVolume(v) {
+  if (v === null || v === undefined) return '–';
+  return Number(v).toLocaleString('de-DE', { maximumFractionDigits: 4 });
 }
 // Fixed explanations for a "–" value (why a metric can't be computed —
 // never estimated).

@@ -5,19 +5,19 @@
 // Column layout: name/symbol/profit-factor/sharpe/max-drawdown always;
 // winrate is opt-in via `showWinrate` since Dashboard's compact widget
 // doesn't have room for it.
-const BASE_COLUMNS = '1fr 90px 90px 90px 90px';
-const WITH_WINRATE_COLUMNS = '1fr 90px 90px 90px 90px 90px';
+const BASE_COLUMNS = '1fr 90px 110px 90px 110px';
+const WITH_TREFFERQUOTE_COLUMNS = '1fr 90px 110px 90px 110px 100px';
 
 export function strategyStatsGridColumns(showWinrate) {
-  return showWinrate ? WITH_WINRATE_COLUMNS : BASE_COLUMNS;
+  return showWinrate ? WITH_TREFFERQUOTE_COLUMNS : BASE_COLUMNS;
 }
 
 export function StrategyStatsHeaderRow({ showWinrate, minWidth }) {
   const gridTemplateColumns = strategyStatsGridColumns(showWinrate);
   return (
     <div style={{ display: 'grid', gridTemplateColumns, padding: '4px 12px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth, position: 'sticky', top: 0, background: 'var(--panel)' }}>
-      <div>STRATEGIE</div><div>SYMBOL</div><div style={{ textAlign: 'right' }}>PROFIT-F.</div><div style={{ textAlign: 'right' }}>SHARPE</div><div style={{ textAlign: 'right' }}>MAX. DD</div>
-      {showWinrate && <div style={{ textAlign: 'right' }}>WINRATE</div>}
+      <div>STRATEGIE</div><div>MARKT</div><div style={{ textAlign: 'right' }}>PROFIT-FAKTOR</div><div style={{ textAlign: 'right' }}>SHARPE</div><div style={{ textAlign: 'right' }}>MAX. RÜCKGANG</div>
+      {showWinrate && <div style={{ textAlign: 'right' }}>TREFFERQUOTE</div>}
     </div>
   );
 }

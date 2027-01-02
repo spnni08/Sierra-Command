@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { subscribeTradeToasts, dismissTradeToast } from '../lib/tradeToastStore';
 import { pnlDisplay } from '../lib/pnlFormat';
+import { marketLabel } from '../lib/symbols';
 
 const VISIBLE_MS = 10_000;
 const FADE_MS = 1200;
@@ -48,7 +49,7 @@ function Toast({ toast, onDone }) {
         >×</button>
       </div>
       <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: 'var(--txt)' }}>
-        {toast.symbol} <span style={{ color: 'var(--txt2)', fontWeight: 500 }}>· {directionLabel}</span>
+        {marketLabel(toast.symbol)} <span style={{ color: 'var(--txt2)', fontWeight: 500 }}>· {directionLabel}</span>
       </div>
       {pnl && (
         <div style={{ marginTop: 3, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, fontWeight: 600, color: pnl.color }}>

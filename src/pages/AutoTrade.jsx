@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SESSIONS, NEWSLV } from '../data/markets';
+import { marketLabel } from '../lib/symbols';
+import { useApp } from '../context/AppContext';
 import { fetchStrategies, fetchRiskSettings, putRiskSettings, putStrategySettings, patchStrategyActive } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import StatusPanel from '../api/StatusPanel';
@@ -64,7 +66,7 @@ function toCardStrategy(row) {
   return {
     id: row.id,
     name: row.name,
-    market: Array.isArray(row.asset_classes) ? row.asset_classes.join(', ') : '',
+    market: Array.isArray(row.asset_classes) ? row.asset_classes.map(marketLabel).join(', ') : '',
     active: row.active,
     risk: settings.risk_per_trade_pct ?? 1.0,
     sessionIdx: sessionIdxFromFilter(settings.session_filter),
@@ -74,7 +76,9 @@ function toCardStrategy(row) {
   };
 }
 
-function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
+const fmtDec = (v, dec) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+function StrategyCard({ st, simple, onToggle, onRisk, onSession, onCorr, onNews }) {
   return (
     <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', borderTop: '2px solid var(--acc)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 14px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', flexWrap: 'wrap' }}>
@@ -86,19 +90,21 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
         <div style={{ fontWeight: 700, fontSize: 12, letterSpacing: '0.03em' }}>{st.name}</div>
         <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt3)' }}>{st.market}</div>
         <div style={{ flex: 1 }} />
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt2)' }}>Faktor {st.factors}</div>
+        {!simple && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: 'var(--txt2)' }}>Faktoren {st.factors}</div>}
       </div>
 
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
-          <div style={{ flex: 1, color: 'var(--txt2)' }}>Risiko pro Trade</div><div>{Number(st.risk ?? 1.0).toFixed(1)}%</div>
+          <div style={{ flex: 1, color: 'var(--txt2)' }}>Risiko pro Trade</div><div>{fmtDec(st.risk ?? 1, 1)} %</div>
         </div>
         <input type="range" min="0.1" max="2" step="0.1" value={st.risk} onChange={onRisk} style={{ width: '100%', accentColor: 'var(--acc)', height: 14 }} />
       </div>
 
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 11 }}>Session-Filter</div>
-        <button onClick={onSession} style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '3px 9px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)', cursor: 'pointer' }}>{SESSIONS[st.sessionIdx]}</button>
+        <select value={st.sessionIdx} onChange={onSession} aria-label="Session-Filter" style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, padding: '3px 6px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)' }}>
+          {SESSIONS.map((label, i) => <option key={label} value={i}>{label}</option>)}
+        </select>
       </div>
 
       {/* Korrelationsgrenze/News-Filter: gespeichert (strategy_settings.
@@ -107,12 +113,13 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
           dessen Kopf-Kommentar zur 2026-09-25-Entscheidung. Ausgegraut statt
           entfernt, damit die gespeicherten Werte nicht verloren gehen, falls
           diese Regeln später doch noch gebaut werden. */}
+      {!simple && <>
       <div
         title="Noch nicht aktiv — wird derzeit von keiner Risiko-Regel ausgewertet"
         style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, opacity: 0.4 }}
       >
         <div style={{ display: 'flex', alignItems: 'center', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
-          <div style={{ flex: 1, color: 'var(--txt2)' }}>Korrelationsgrenze (ρ) · noch nicht aktiv</div><div>{Number(st.corr ?? 0.8).toFixed(2)}</div>
+          <div style={{ flex: 1, color: 'var(--txt2)' }}>Korrelationsgrenze (ρ) · noch nicht aktiv</div><div>{fmtDec(st.corr ?? 0.8, 2)}</div>
         </div>
         <input type="range" min="0.5" max="1" step="0.05" value={st.corr} onChange={onCorr} disabled style={{ width: '100%', accentColor: 'var(--acc)', height: 14, cursor: 'not-allowed' }} />
       </div>
@@ -124,11 +131,13 @@ function StrategyCard({ st, onToggle, onRisk, onSession, onCorr, onNews }) {
         <div style={{ flex: 1, color: 'var(--txt2)', fontSize: 11 }}>News-Filter-Schwelle · noch nicht aktiv</div>
         <button onClick={onNews} disabled style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, padding: '3px 9px', border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)', cursor: 'not-allowed' }}>{NEWSLV[st.newsIdx]}</button>
       </div>
+      </>}
     </div>
   );
 }
 
 export default function AutoTrade() {
+  const { simple } = useApp();
   const [strategies, setStrategies] = useState([]);
 
   const loadStrategies = useCallback(() => fetchStrategies(), []);
@@ -238,10 +247,11 @@ export default function AutoTrade() {
                 <StrategyCard
                   key={st.id}
                   st={st}
+                  simple={simple}
                   onToggle={() => update(i, { active: !st.active })}
                   onRisk={e => update(i, { risk: parseFloat(e.target.value) })}
                   onCorr={e => update(i, { corr: parseFloat(e.target.value) })}
-                  onSession={() => update(i, { sessionIdx: (st.sessionIdx + 1) % SESSIONS.length })}
+                  onSession={e => update(i, { sessionIdx: Number(e.target.value) })}
                   onNews={() => update(i, { newsIdx: (st.newsIdx + 1) % NEWSLV.length })}
                 />
               ))}
