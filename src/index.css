@@ -63,3 +63,8 @@ input { font: inherit; }
   input, select { font-size: 16px !important; }
   .sc-ticker > div, .sc-ticker > div > div { flex-shrink: 0; white-space: nowrap; }
 }
+
+/* Nicht am Handy: dort würde der Status die Kurse verdecken. */
+@media (min-width: 901px) {
+  .sc-ticker-status { position: sticky; }
+}
