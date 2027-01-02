@@ -219,11 +219,12 @@ INSERT OR IGNORE INTO app_settings (key, value) VALUES
   -- trades until the next Berlin day. Positive number. Replaces the former
   -- daily_loss_limit_usd, whose row may still exist remotely but is unused.
   ('daily_loss_limit_pct', '2.5'),
-  -- Trading-hours window, UTC hour-of-day, [start, end) — matches the
-  -- 06-22 UTC window named in earlier investigation of this app's trading
-  -- gaps. end=22 means the window closes at 22:00 UTC, not through it.
-  ('trading_hours_start_utc', '6'),
-  ('trading_hours_end_utc', '22');
+  -- Trading-hours window, UTC hour-of-day, [start, end). 0-24 = no
+  -- restriction: trades may open whenever the market itself is open (crypto
+  -- around the clock); results are compared per session afterwards. Live
+  -- rows from the former 6-22 default are moved by worker-deploy.yml.
+  ('trading_hours_start_utc', '0'),
+  ('trading_hours_end_utc', '24');
 
 CREATE TABLE IF NOT EXISTS strategy_settings (
   strategy_id TEXT PRIMARY KEY REFERENCES strategies(id),

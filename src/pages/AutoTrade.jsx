@@ -49,9 +49,12 @@ const LOSS_LIMIT_OPTIONS = [2.5, 3, 3.5, 4, 4.5, 5];
 // fester Zahlen, die nicht zum Code passen.
 function limitRows(risk) {
   const hour = (h) => `${String(h).padStart(2, '0')}:00`;
+  const start = risk?.tradingHoursStartUtc;
+  const end = risk?.tradingHoursEndUtc;
+  const allDay = start === end || (start === 0 && end === 24);
   return [
     ['Max. gleichzeitige Positionen', risk ? risk.maxOpenPositions : '—'],
-    ['Handelszeiten (global)', risk ? `${hour(risk.tradingHoursStartUtc)} – ${hour(risk.tradingHoursEndUtc)} UTC` : '—'],
+    ['Handelszeiten (global)', !risk ? '—' : allDay ? 'rund um die Uhr' : `${hour(start)} – ${hour(end)} UTC`],
   ];
 }
 

@@ -70,6 +70,19 @@ export async function handleStatsRoute(request, url, env) {
   return Response.json({ error: 'not_found', path }, { status: 404 });
 }
 
+// Per-session breakdown for the overview page, by entry time. `weekend`
+// (Sat/Sun UTC) cuts across the sessions, so it is not part of their sum.
+// 1d-timeframe trades have no real entry time and count in neither weekend
+// nor a named session (see sessionGroupLabel).
+function sessionSummary(trades) {
+  const slim = ({ key, tradeCount, winRate, pnlTotalR, pnlTotalUsd }) => ({ session: key, tradeCount, winRate, pnlTotalR, pnlTotalUsd });
+  const weekendTrades = trades.filter((t) => sessionGroupLabel(t) !== '–' && sessionOf(t.openedAt).isWeekend);
+  return {
+    bySession: groupStrategyStats(trades, sessionGroupLabel).map(slim),
+    weekend: slim({ key: 'Wochenende', ...computeStrategyStatsRow(weekendTrades) }),
+  };
+}
+
 async function strategiesRoute(url, env) {
   const source = url.searchParams.get('source');
   if (source !== 'backtest' && source !== 'demo' && source !== 'live') {
@@ -131,6 +144,7 @@ async function strategiesRoute(url, env) {
         hasSyntheticDailyCandles:
           source === 'backtest' && strategyTrades.some((t) => t.timeframe === '1d' && CRYPTO_SYMBOLS.has(t.symbol)),
         ...stats,
+        ...sessionSummary(strategyTrades),
       };
     });
 
