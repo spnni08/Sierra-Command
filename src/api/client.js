@@ -278,6 +278,17 @@ export async function fetchQuotes(symbols) {
   }));
 }
 
+// Last 15m bar the forward tests evaluated per market, or null if the worker
+// can't be reached: { BTCUSDT: '2027-01-02 11:45:00' (bar close, UTC), ... }.
+export async function fetchForwardStatus() {
+  try {
+    const res = await fetch(`${BASE_URL}/health`);
+    return res.ok ? (await res.json()).forward_tests ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function patchStrategyActive(strategyId, active) {
   const res = await fetch(`${BASE_URL}/api/strategies/${encodeURIComponent(strategyId)}`, {
     method: 'PATCH',

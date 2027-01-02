@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchQuotes } from '../api/client';
+import { fetchForwardStatus, fetchQuotes } from '../api/client';
 import { fmtClock } from '../lib/pnlFormat';
 
 const TICKER_POLL_MS = 20_000;
@@ -28,12 +28,60 @@ function fmtTickerChg(pct) {
   return (pct >= 0 ? '+' : '−') + s + '%';
 }
 
+function toTickerQuote(row, quotes) {
+  return quotes[row.symbol] ?? quotes[row.fallback?.symbol] ?? null;
+}
+
+const ok = (text, title) => ({ text, title, color: 'var(--txt)' });
+const bad = (text, title) => ({ text, title, color: 'var(--neg)' });
+
+function feedStatus(tickerQuotes, loading) {
+  if (loading) return ok('—', 'Kurse werden geladen');
+  const failed = tickerQuotes.filter((q) => !q || q.stale).length;
+  if (failed === 0) return ok('AKTUELL', 'Alle Kurse oben sind aktuell');
+  if (failed === tickerQuotes.length) return bad('AUSGEFALLEN', 'Kein Kurs kann gerade abgerufen werden');
+  return bad(`${failed} VON ${tickerQuotes.length} GESTÖRT`, 'Diese Kurse fehlen oder sind alt');
+}
+
+const ENGINE_POLL_MS = 60_000;
+// The worker evaluates every 15m bar within about 3 minutes of its close, so
+// an older last bar means at least one was missed.
+const ENGINE_MAX_AGE_MS = 35 * 60_000;
+
+// "Engine" = the worker's forward tests, judged by the last bar they really
+// evaluated (the market that is furthest behind counts).
+function engineStatus(forward, now) {
+  const bars = Object.values(forward ?? {}).map((t) => (t ? Date.parse(`${t.replace(' ', 'T')}Z`) : NaN));
+  if (bars.length === 0) return bad('UNBEKANNT', 'Der Server antwortet nicht oder meldet keinen Stand');
+  const oldest = Math.min(...bars);
+  if (Number.isNaN(oldest)) return bad('STEHT', 'Mindestens ein Markt wurde noch nie ausgewertet');
+  if (now - oldest > ENGINE_MAX_AGE_MS) return bad(`STEHT SEIT ${fmtClock(oldest)}`, 'Seitdem wurde mindestens ein Markt nicht mehr ausgewertet');
+  return ok('LÄUFT', `Letzte ausgewertete 15-Minuten-Kerze: ${fmtClock(oldest)}`);
+}
+
+function useEngineStatus() {
+  const [status, setStatus] = useState(ok('—', 'Wird geprüft'));
+  useEffect(() => {
+    let cancelled = false;
+    async function poll() {
+      const forward = await fetchForwardStatus();
+      if (!cancelled) setStatus(engineStatus(forward, Date.now()));
+    }
+    poll();
+    const id = setInterval(poll, ENGINE_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+  return status;
+}
+
 // Change is over 24h (crypto, EUR/USD) or since the previous close (indices) —
 // the tooltip says which.
 function toTickerRow(row, quotes) {
-  const useFallback = !quotes[row.symbol] && row.fallback && quotes[row.fallback.symbol];
-  const shown = useFallback ? row.fallback : row;
-  const q = quotes[shown.symbol];
+  const q = toTickerQuote(row, quotes);
+  const shown = !quotes[row.symbol] && q ? row.fallback : row;
   return {
     key: row.symbol,
     sym: shown.sym,
@@ -73,6 +121,7 @@ function useTickerPrices() {
 
   return {
     rows: TICKER_ROWS.map((r) => toTickerRow(r, quotes)),
+    feed: feedStatus(TICKER_ROWS.map((r) => toTickerQuote(r, quotes)), latencyMs === null),
     latencyLabel: latencyMs == null ? '—' : `${latencyMs} ms`,
   };
 }
@@ -208,7 +257,8 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
 export default function Header({ page, setPage }) {
   const { theme, toggleTheme, dense, setPro, setSimple, lastVisitedByGroup, setLastVisited } = useApp();
   const themeLabel = theme === 'dark' ? 'DUNKEL' : 'HELL';
-  const { rows: ticker, latencyLabel } = useTickerPrices();
+  const { rows: ticker, latencyLabel, feed } = useTickerPrices();
+  const engine = useEngineStatus();
 
   return (
     <>
@@ -276,7 +326,8 @@ export default function Header({ page, setPage }) {
         </div>
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', alignItems: 'center', height: '100%', borderLeft: '1px solid var(--line)' }}>
-          <div style={{ padding: '0 11px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: 'var(--txt)' }}>LÄUFT</span></div>
+          <div title={engine.title} style={{ padding: '0 11px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
+          <div title={feed.title} style={{ padding: '0 11px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
           {/* Real round-trip time of the ticker's own price poll (see
               useTickerPrices) — was a static "12 ms" mockup value before;
               TICKS/S was removed outright rather than faked, since this app
