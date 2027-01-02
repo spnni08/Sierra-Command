@@ -37,8 +37,6 @@ export function initialTrailingExit(entry, direction, exit, atrValue) {
   return { sl, tp, rDistance };
 }
 
-export const VOLUME = { BTCUSDT: 0.1, ETHUSDT: 1.0, SOLUSDT: 10, EURUSD: 1000, SPX500: 1, NAS100: 1 };
-
 // Per-strategy thresholds from strategy_settings.params_json (see
 // worker/schema.sql, routes/api.js's putStrategySettings), passed as an
 // adapter's optional 2nd argument. Only ict_sweep_mss/_sl reads it.
