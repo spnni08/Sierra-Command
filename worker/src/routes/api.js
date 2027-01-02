@@ -218,6 +218,45 @@ async function getStrategies(env) {
 // trade with no signal_id (or a signal whose strategy was since removed)
 // still comes back, just with strategy_id/strategy_name null rather than
 // dropping the row.
+// Paging and search for the Log page, shared by getTrades and getActivityLog.
+// ?limit=&offset= switch to paged mode: the answer then also has `total`, the
+// number of matching rows on all pages. Without ?limit= both routes answer as
+// before.
+const MAX_PAGE_SIZE = 200;
+const MAX_SEARCH_WORDS = 5;
+
+function readPage(url) {
+  const limit = Number.parseInt(url.searchParams.get('limit'), 10);
+  if (!(limit > 0)) return null;
+  const offset = Number.parseInt(url.searchParams.get('offset'), 10);
+  return { limit: Math.min(limit, MAX_PAGE_SIZE), offset: offset > 0 ? offset : 0 };
+}
+
+// The index markets are shown under these names, so they are found by them too.
+const MARKET_NAME_SQL = `CASE
+  WHEN t.symbol IN ('SPX500','SPX','SP500') THEN 'S&P 500'
+  WHEN t.symbol IN ('NAS100','NDX','NASDAQ') THEN 'NAS 100' ELSE '' END`;
+
+// ?q=: every word must occur in `textSql` (upper/lower case, '/' and '_' don't
+// matter, so 'btc/usd' finds BTCUSDT). instr() instead of LIKE: nothing to
+// escape, and D1 limits LIKE patterns to 50 bytes.
+function addSearch(url, textSql, clauses, params) {
+  const words = (url.searchParams.get('q') ?? '').toLowerCase().replace(/[/_]/g, '').split(/\s+/).filter(Boolean);
+  for (const word of words.slice(0, MAX_SEARCH_WORDS)) {
+    clauses.push(`instr(lower(REPLACE(REPLACE(${textSql}, '/', ''), '_', '')), ?) > 0`);
+    params.push(word);
+  }
+}
+
+async function queryPage(env, { select, from, clauses, params, orderBy, page }) {
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const [rows, count] = await Promise.all([
+    env.DB.prepare(`${select} ${from} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`).bind(...params, page.limit, page.offset).all(),
+    env.DB.prepare(`SELECT COUNT(*) AS n ${from} ${where}`).bind(...params).first(),
+  ]);
+  return Response.json({ data: rows.results, total: count.n });
+}
+
 // ?status= and ?date= are independent, AND-combined filters. ?date= (a
 // Europe/Berlin calendar date, 'YYYY-MM-DD') matches a trade that was
 // opened OR closed on that day — not "was open at some point during that
@@ -225,14 +264,16 @@ async function getStrategies(env) {
 // intervening day's log). A trade opened on day N and closed on day N+1
 // deliberately shows up under both days: both are real events belonging to
 // their respective day's log.
+// ?group=mt5|exchange and ?q= (market, strategy, direction) narrow it further.
 async function getTrades(url, env) {
   try {
     const status = url.searchParams.get('status');
     const date = url.searchParams.get('date');
-    const base = `SELECT t.*, s.strategy_id as strategy_id, st.name as strategy_name
-       FROM trades t
+    const select = 'SELECT t.*, s.strategy_id as strategy_id, st.name as strategy_name';
+    const from = `FROM trades t
        LEFT JOIN signals s ON s.id = t.signal_id
        LEFT JOIN strategies st ON st.id = s.strategy_id`;
+    const base = `${select} ${from}`;
 
     const clauses = [];
     const params = [];
@@ -246,6 +287,16 @@ async function getTrades(url, env) {
         '((t.opened_at >= ? AND t.opened_at < ?) OR (t.closed_at IS NOT NULL AND t.closed_at >= ? AND t.closed_at < ?))'
       );
       params.push(startUtc, endUtc, startUtc, endUtc);
+    }
+    const group = url.searchParams.get('group');
+    if (group === 'mt5') clauses.push("t.source LIKE 'oanda%'");
+    if (group === 'exchange') clauses.push("t.source LIKE 'binance%'");
+    addSearch(url, `t.symbol || ' ' || t.direction || ' ' || COALESCE(st.name, '') || ' ' || ${MARKET_NAME_SQL}`, clauses, params);
+
+    const page = readPage(url);
+    if (page) {
+      const orderBy = `${status === 'closed' ? 't.closed_at' : 't.opened_at'} DESC, t.id DESC`;
+      return queryPage(env, { select, from, clauses, params, orderBy, page });
     }
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -265,6 +316,8 @@ async function getTrades(url, env) {
 // "everything" view); a single Europe/Berlin day's worth of activity is
 // never realistically going to hit that, and the day-filtered view is
 // meant to show ALL of that day's entries, not a truncated slice.
+// ?status=open|closed keeps the rows about trades in that state; ?group= and
+// ?q= work as in getTrades.
 async function getActivityLog(url, env) {
   try {
     const source = url.searchParams.get('source');
@@ -273,11 +326,12 @@ async function getActivityLog(url, env) {
     // Same strategy join as getTrades, via activity_log.related_trade_id.
     // System-source rows (no related trade) come back with strategy_name
     // null, same as an unattributed trade.
-    const base = `SELECT a.*, st.name as strategy_name
-       FROM activity_log a
+    const select = 'SELECT a.*, st.name as strategy_name';
+    const from = `FROM activity_log a
        LEFT JOIN trades t ON t.id = a.related_trade_id
        LEFT JOIN signals s ON s.id = t.signal_id
        LEFT JOIN strategies st ON st.id = s.strategy_id`;
+    const base = `${select} ${from}`;
 
     const clauses = [];
     const params = [];
@@ -291,6 +345,19 @@ async function getActivityLog(url, env) {
       clauses.push('a.timestamp >= ? AND a.timestamp < ?');
       params.push(startUtc, endUtc);
     }
+    const status = url.searchParams.get('status');
+    if (status === 'open' || status === 'closed') {
+      clauses.push('t.status = ?');
+      params.push(status);
+    }
+    // The forward tests log as 'system'; their trade says which market it was.
+    const group = url.searchParams.get('group');
+    if (group === 'mt5') clauses.push("(a.source = 'oanda' OR t.source LIKE 'oanda%')");
+    if (group === 'exchange') clauses.push("(a.source = 'binance' OR t.source LIKE 'binance%')");
+    addSearch(url, `a.message || ' ' || COALESCE(st.name, '') || ' ' || ${MARKET_NAME_SQL}`, clauses, params);
+
+    const page = readPage(url);
+    if (page) return queryPage(env, { select, from, clauses, params, orderBy: 'a.timestamp DESC, a.id DESC', page });
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const limitClause = hasDateFilter ? '' : 'LIMIT ?';

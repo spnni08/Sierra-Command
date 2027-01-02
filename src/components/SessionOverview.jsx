@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { sessionLabel } from '../lib/sessions';
 import { fmtInt, fmtPct, fmtR } from '../lib/statsFormat';
 
 // Labels as delivered by the worker (worker/src/lib/sessions.js's
@@ -6,7 +7,7 @@ import { fmtInt, fmtPct, fmtR } from '../lib/statsFormat';
 // shown, so an empty one reads as "no trades" instead of being missing.
 const SESSIONS = [
   { label: 'Asia', hint: '09:00–18:00 Tokio' },
-  { label: 'Asia/London Overlap', hint: 'Asia und London gleichzeitig offen' },
+  { label: 'Asia/London Overlap', hint: 'Asien und London gleichzeitig offen' },
   { label: 'London', hint: '08:00–16:30 London' },
   { label: 'London/NY Overlap', hint: 'London und New York gleichzeitig offen' },
   { label: 'New York', hint: '08:00–17:00 New York' },
@@ -54,7 +55,7 @@ export default function SessionOverview({ rows, onOpenDetail }) {
           <div style={{ ...stickyCell, ...rule, color: 'var(--txt3)', alignSelf: 'stretch' }}>STRATEGIE</div>
           {columns.map((c) => (
             <div key={c.label} title={c.hint} style={{ ...rule, padding: '6px 8px', textAlign: 'right', color: 'var(--txt3)', borderLeft: c === WEEKEND ? '1px solid var(--line2)' : 'none' }}>
-              {c.label}
+              {sessionLabel(c.label)}
             </div>
           ))}
           {shown.map((row) => (

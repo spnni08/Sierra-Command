@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { fetchForwardStatus, fetchQuotes } from '../api/client';
 import { fmtClock } from '../lib/pnlFormat';
+import { PAGE_TITLES } from '../lib/routes';
 
 const TICKER_POLL_MS = 20_000;
 
@@ -25,7 +26,7 @@ function fmtTickerPrice(v, dec) {
 function fmtTickerChg(pct) {
   if (!Number.isFinite(pct)) return '—';
   const s = Math.abs(pct).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (pct >= 0 ? '+' : '−') + s + '%';
+  return (pct >= 0 ? '+' : '−') + s + ' %';
 }
 
 function toTickerQuote(row, quotes) {
@@ -128,7 +129,6 @@ function useTickerPrices() {
   };
 }
 
-const DASHBOARD_TAB = { key: 'dash', label: 'Dashboard' };
 
 // Group A: chart/analysis pages. Group B: operations/config pages.
 // "Dashboard" deliberately stays out of both, per design — it's the one
@@ -137,22 +137,18 @@ const GROUPS = [
   {
     key: 'groupA',
     label: 'Analyse',
-    items: [
-      { key: 'multi', label: 'Multi-Chart' },
-      { key: 'pro', label: 'Pro-Terminal' },
-      { key: 'auswertung', label: 'Auswertung' },
-    ],
+    items: ['multi', 'pro', 'auswertung'],
   },
   {
     key: 'groupB',
     label: 'Verwaltung',
-    items: [
-      { key: 'autosettings', label: 'Auto-Trade' },
-      { key: 'settings', label: 'Einstellungen' },
-      { key: 'log', label: 'Log' },
-    ],
+    items: ['autosettings', 'settings', 'log'],
   },
 ];
+
+// "Einfach" has no menus: the pages it needs, next to each other. The
+// Pro-Terminal (backtests) belongs to "Professionell".
+const SIMPLE_PAGES = ['dash', 'multi', 'log', 'auswertung', 'autosettings', 'settings'];
 
 const tabBtn = {
   position: 'relative', background: 'transparent', border: 0, borderRight: '1px solid var(--line)',
@@ -160,8 +156,15 @@ const tabBtn = {
   cursor: 'pointer', textTransform: 'uppercase', height: '100%', whiteSpace: 'nowrap', flexShrink: 0,
 };
 
-function labelFor(group, pageKey) {
-  return group.items.find(i => i.key === pageKey)?.label ?? pageKey;
+function PageTab({ pageKey, page, setPage }) {
+  return (
+    <button onClick={() => setPage(pageKey)} aria-current={page === pageKey ? 'page' : undefined} style={tabBtn}>
+      {PAGE_TITLES[pageKey]}
+      {page === pageKey && (
+        <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />
+      )}
+    </button>
+  );
 }
 
 // Angular/kantig dropdown menu — square corners, hard borders, no shadow
@@ -171,7 +174,7 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState(null);
   const ref = useRef(null);
-  const active = group.items.some(i => i.key === page);
+  const active = group.items.includes(page);
   const lastVisited = lastVisitedByGroup[group.key];
 
   useEffect(() => {
@@ -234,20 +237,20 @@ function GroupDropdown({ group, page, setPage, lastVisitedByGroup, setLastVisite
                 letterSpacing: '0.05em', padding: '8px 12px', cursor: 'pointer', textTransform: 'uppercase',
               }}
             >
-              Schnellauswahl: {labelFor(group, lastVisited)}
+              Schnellauswahl: {PAGE_TITLES[lastVisited]}
             </button>
           )}
-          {group.items.map(item => (
+          {group.items.map(key => (
             <button
-              key={item.key}
-              onClick={() => go(item.key)}
+              key={key}
+              onClick={() => go(key)}
               style={{
-                display: 'block', width: '100%', textAlign: 'left', background: page === item.key ? 'var(--accsoft)' : 'transparent',
+                display: 'block', width: '100%', textAlign: 'left', background: page === key ? 'var(--accsoft)' : 'transparent',
                 border: 0, borderBottom: '1px solid var(--line)', color: 'var(--txt)', fontFamily: 'inherit',
                 fontSize: 12, letterSpacing: '0.04em', padding: '9px 12px', cursor: 'pointer', textTransform: 'uppercase',
               }}
             >
-              {item.label}
+              {PAGE_TITLES[key]}
             </button>
           ))}
         </div>
@@ -261,6 +264,10 @@ export default function Header({ page, setPage }) {
   const themeLabel = theme === 'dark' ? 'DUNKEL' : 'HELL';
   const { rows: ticker, latencyLabel, feed } = useTickerPrices();
   const engine = useEngineStatus();
+  const goSimple = () => {
+    setSimple();
+    if (!SIMPLE_PAGES.includes(page)) setPage('dash');
+  };
 
   return (
     <>
@@ -270,17 +277,13 @@ export default function Header({ page, setPage }) {
           <div className="sc-hide-mobile" style={{ fontWeight: 700, letterSpacing: '0.14em', fontSize: 13 }}>
             SIERRA<span style={{ color: 'var(--txt3)', fontWeight: 500 }}> COMMAND</span>
           </div>
-          <div className="sc-hide-mobile" style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line)', padding: '1px 4px' }}>v4.2.1</div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'stretch', flexShrink: 0 }}>
-          <button onClick={() => setPage(DASHBOARD_TAB.key)} style={tabBtn}>
-            {DASHBOARD_TAB.label}
-            {page === DASHBOARD_TAB.key && (
-              <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />
-            )}
-          </button>
-          {GROUPS.map(g => (
+          {dense ? <PageTab pageKey="dash" page={page} setPage={setPage} /> : SIMPLE_PAGES.map(key => (
+            <PageTab key={key} pageKey={key} page={page} setPage={setPage} />
+          ))}
+          {dense && GROUPS.map(g => (
             <GroupDropdown
               key={g.key}
               group={g}
@@ -300,16 +303,19 @@ export default function Header({ page, setPage }) {
             Professionell
             {dense && <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />}
           </button>
-          <button className="sc-hide-mobile" onClick={setSimple} style={{ ...tabBtn, borderLeft: '1px solid var(--line)', fontSize: 12, padding: '0 12px' }}>
+          <button className="sc-hide-mobile" onClick={goSimple} style={{ ...tabBtn, borderLeft: '1px solid var(--line)', fontSize: 12, padding: '0 12px' }}>
             Einfach
             {!dense && <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: 'var(--acc)' }} />}
+          </button>
+          <button className="sc-only-mobile" onClick={dense ? goSimple : setPro} style={{ ...tabBtn, fontSize: 12, padding: '0 12px' }}>
+            {dense ? 'Einfache Ansicht' : 'Profi-Ansicht'}
           </button>
           <button onClick={toggleTheme} style={{ background: 'transparent', border: 0, borderRight: '1px solid var(--line)', color: 'var(--txt2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '0 12px', height: '100%', cursor: 'pointer', letterSpacing: '0.06em' }}>
             {themeLabel}
           </button>
           <div className="sc-hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '0 14px' }}>
             <div style={{ width: 7, height: 7, background: 'var(--acc)' }} />
-            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>DEMO · SC-EU-01</div>
+            <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>DEMO-KONTO</div>
           </div>
         </div>
       </div>
@@ -331,11 +337,13 @@ export default function Header({ page, setPage }) {
         <div className="sc-ticker-status" style={{ display: 'flex', alignItems: 'center', height: '100%', borderLeft: '1px solid var(--line)', background: 'var(--panel2)', right: 0 }}>
           <div title={engine.title} style={{ padding: '0 9px', lineHeight: '29px', color: 'var(--txt2)' }}>ENGINE <span style={{ color: engine.color }}>{engine.text}</span></div>
           <div title={feed.title} style={{ padding: '0 9px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>KURSE <span style={{ color: feed.color }}>{feed.text}</span></div>
+          {dense && <>
           {/* Real round-trip time of the ticker's own price poll (see
               useTickerPrices) — was a static "12 ms" mockup value before;
               TICKS/S was removed outright rather than faked, since this app
               polls REST endpoints and has no actual tick feed to count. */}
           <div style={{ padding: '0 9px', lineHeight: '29px', borderLeft: '1px solid var(--line)', color: 'var(--txt2)' }}>LATENZ <span style={{ color: 'var(--txt)' }}>{latencyLabel}</span></div>
+          </>}
         </div>
       </div>
     </>

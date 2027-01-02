@@ -2,6 +2,9 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchStrategyDetail } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { fmtUsd, fmtPct, fmtR, fmtInt, fmtPrice, fmtBerlinDateTime, REASON, compareByField, segBtn } from '../lib/statsFormat';
+import { fmtDuration } from '../lib/dbTime';
+import { marketLabel } from '../lib/symbols';
+import { sessionLabel } from '../lib/sessions';
 import StatusPanel from '../api/StatusPanel';
 
 const TRADES_LIMIT = 50;
@@ -18,7 +21,7 @@ const MATRIX_MIN_TRADES = 10;
 // strategyDetailRoute, `hasSyntheticDailyCandles`), same as the main table,
 // since this modal no longer has a byAssetTimeframe grouping to derive it
 // from client-side.
-const SYNTHETIC_CANDLE_TOOLTIP = 'Backtest auf Tageskerzen ohne Intraday-Daten – nicht repräsentativ für Live-Timeframe';
+const SYNTHETIC_CANDLE_TOOLTIP = 'Backtest auf Tageskerzen: nicht vergleichbar mit dem Handel auf 15-Minuten-Kerzen';
 
 // Shown on the "–" session group/column — a 1d-timeframe backtest trade has
 // no genuine intraday entry time, so it's deliberately excluded from
@@ -27,22 +30,13 @@ const SYNTHETIC_CANDLE_TOOLTIP = 'Backtest auf Tageskerzen ohne Intraday-Daten �
 // entry time known, no session was open).
 const NO_SESSION_TOOLTIP = 'Backtest auf Tageskerzen, keine Session bestimmbar';
 
-const REASON_LABEL = { sl: 'SL', tp: 'TP', signal: 'Signal', period_end: 'Ende Zeitraum' };
+const REASON_LABEL = { sl: 'Stop', tp: 'Ziel', signal: 'Signal', period_end: 'Ende Zeitraum' };
 function fmtReason(reason) {
   return REASON_LABEL[reason] ?? 'unbekannt';
 }
 function fmtDirection(d) {
   return d === 'long' ? 'LONG' : d === 'short' ? 'SHORT' : '–';
 }
-function fmtDuration(openedAt, closedAt) {
-  if (!openedAt || !closedAt) return '–';
-  const start = new Date(openedAt.replace(' ', 'T') + 'Z');
-  const end = new Date(closedAt.replace(' ', 'T') + 'Z');
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '–';
-  const hrs = Math.max(0, (end.getTime() - start.getTime()) / 3_600_000);
-  return hrs.toFixed(2).replace('.', ',') + ' h';
-}
-
 function SortHeaderSmall({ label, sortKey, sort, onSort, align }) {
   const active = sort.key === sortKey;
   return (
@@ -60,25 +54,25 @@ function SortHeaderSmall({ label, sortKey, sort, onSort, align }) {
   );
 }
 
-const GROUP_MIN_WIDTH = 916;
-const GROUP_GRID = 'minmax(110px,1fr) 90px 110px 80px 110px 90px 110px 140px';
+const GROUP_MIN_WIDTH = 946;
+const GROUP_GRID = 'minmax(110px,1fr) 90px 110px 100px 110px 100px 110px 140px';
 
 // Shared table for the "Nach Asset" and "Nach Session" tabs — same columns,
 // same sort logic (compareByField, reused from Auswertung.jsx's main table),
 // just a different grouping key/label already computed server-side. The
 // "–" (no session determinable) row, if present, gets the same explanatory
 // tooltip the matrix uses on its "–" column.
-function GroupTable({ rows, labelKey, labelHeader, sort, onSort }) {
+function GroupTable({ rows, labelKey, label, labelHeader, sort, onSort }) {
   const sorted = useMemo(() => [...rows].sort((a, b) => compareByField(a, b, sort.key, sort.dir)), [rows, sort]);
   return (
     <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, overflow: 'auto' }}>
       <div style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, minWidth: GROUP_MIN_WIDTH, gap: 8, padding: '4px 10px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
         <SortHeaderSmall label={labelHeader} sortKey={labelKey} sort={sort} onSort={onSort} />
         <SortHeaderSmall label="TRADES" sortKey="tradeCount" sort={sort} onSort={onSort} align="right" />
-        <SortHeaderSmall label="PNL" sortKey="pnlTotalUsd" sort={sort} onSort={onSort} align="right" />
-        <SortHeaderSmall label="WINRATE" sortKey="winRate" sort={sort} onSort={onSort} align="right" />
-        <SortHeaderSmall label="EXPECTANCY" sortKey="expectancyUsd" sort={sort} onSort={onSort} align="right" />
-        <SortHeaderSmall label="Ø PNL" sortKey="avgPnlUsd" sort={sort} onSort={onSort} align="right" />
+        <SortHeaderSmall label="ERGEBNIS" sortKey="pnlTotalUsd" sort={sort} onSort={onSort} align="right" />
+        <SortHeaderSmall label="TREFFERQUOTE" sortKey="winRate" sort={sort} onSort={onSort} align="right" />
+        <SortHeaderSmall label="ERWARTUNG" sortKey="expectancyUsd" sort={sort} onSort={onSort} align="right" />
+        <SortHeaderSmall label="Ø ERGEBNIS" sortKey="avgPnlUsd" sort={sort} onSort={onSort} align="right" />
         <SortHeaderSmall label="Ø RR" sortKey="avgRealizedRR" sort={sort} onSort={onSort} align="right" />
         <SortHeaderSmall label="LETZTER TRADE" sortKey="lastTradeAt" sort={sort} onSort={onSort} align="right" />
       </div>
@@ -87,7 +81,7 @@ function GroupTable({ rows, labelKey, labelHeader, sort, onSort }) {
       )}
       {sorted.map((row) => (
         <div key={row[labelKey]} style={{ display: 'grid', gridTemplateColumns: GROUP_GRID, minWidth: GROUP_MIN_WIDTH, gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)' }}>
-          <div style={{ color: 'var(--txt)' }} title={row[labelKey] === '–' ? NO_SESSION_TOOLTIP : undefined}>{row[labelKey]}</div>
+          <div style={{ color: 'var(--txt)' }} title={row[labelKey] === '–' ? NO_SESSION_TOOLTIP : undefined}>{label(row[labelKey])}</div>
           <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtInt(row.tradeCount)}</div>
           <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtUsd(row.pnlTotalUsd)}</div>
           <div style={{ textAlign: 'right', color: 'var(--txt)' }} title={row.winRate === null ? REASON.winRate : undefined}>{fmtPct(row.winRate)}</div>
@@ -102,16 +96,16 @@ function GroupTable({ rows, labelKey, labelHeader, sort, onSort }) {
 }
 
 const MATRIX_METRICS = [
-  { key: 'expectancyR', label: 'Expectancy (R)', fmt: fmtR },
-  { key: 'pnlTotalUsd', label: 'PnL', fmt: fmtUsd },
-  { key: 'winRate', label: 'Winrate', fmt: fmtPct },
+  { key: 'expectancyR', label: 'Erwartung (R)', fmt: fmtR },
+  { key: 'pnlTotalUsd', label: 'Ergebnis', fmt: fmtUsd },
+  { key: 'winRate', label: 'Trefferquote', fmt: fmtPct },
   { key: 'avgRealizedRR', label: 'Ø RR', fmt: fmtR },
 ];
 
 function bestComboSentence(bestCombo) {
   if (!bestCombo) return `Keine Kombination mit mindestens ${MATRIX_MIN_TRADES} Trades.`;
   const valueText = bestCombo.metric === 'expectancyR' ? fmtR(bestCombo.value) : fmtUsd(bestCombo.value);
-  return `Beste Kombination (min. ${MATRIX_MIN_TRADES} Trades): ${bestCombo.symbol} · ${bestCombo.session}, Expectancy ${valueText} aus ${bestCombo.tradeCount} Trades`;
+  return `Beste Kombination (min. ${MATRIX_MIN_TRADES} Trades): ${marketLabel(bestCombo.symbol)} · ${sessionLabel(bestCombo.session)}, Erwartung ${valueText} aus ${bestCombo.tradeCount} Trades`;
 }
 
 function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
@@ -169,11 +163,11 @@ function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
         <div style={{ display: 'grid', gridTemplateColumns: `120px repeat(${sessions.length}, 130px)`, gap: 4, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <div />
           {sessions.map((s) => (
-            <div key={s} style={{ textAlign: 'center', color: 'var(--txt3)', padding: '2px 0' }} title={s === '–' ? NO_SESSION_TOOLTIP : undefined}>{s}</div>
+            <div key={s} style={{ textAlign: 'center', color: 'var(--txt3)', padding: '2px 0' }} title={s === '–' ? NO_SESSION_TOOLTIP : undefined}>{sessionLabel(s)}</div>
           ))}
           {symbols.map((sym) => (
             <Fragment key={sym}>
-              <div style={{ display: 'flex', alignItems: 'center', color: 'var(--txt2)' }}>{sym}</div>
+              <div style={{ display: 'flex', alignItems: 'center', color: 'var(--txt2)' }}>{marketLabel(sym)}</div>
               {sessions.map((s) => {
                 const key = `${sym}::${s}`;
                 const cell = cellByKey.get(key);
@@ -217,7 +211,7 @@ function AssetSessionMatrix({ byAssetSession, bestCombo, onCellClick }) {
   );
 }
 
-const TRADES_GRID = '150px 90px 70px 130px 60px 90px 90px 90px 90px 90px 70px 70px 90px';
+const TRADES_GRID = '150px 90px 70px 130px 74px 90px 90px 90px 90px 90px 70px 70px 90px';
 
 function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSymbol, setTradeSession, setTradeWeekend, tradesOffset, setTradesOffset, tradesSort, tradesDir, onSort }) {
   const symbolOptions = detail.byAsset.map((r) => r.symbol);
@@ -233,15 +227,15 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
           value={tradeSymbol ?? ''} onChange={(e) => setTradeSymbol(e.target.value || null)}
           style={{ fontFamily: 'inherit', fontSize: 12, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${tradeSymbol ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
         >
-          <option value="">ALLE ASSETS</option>
-          {symbolOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+          <option value="">ALLE MÄRKTE</option>
+          {symbolOptions.map((s) => <option key={s} value={s}>{marketLabel(s)}</option>)}
         </select>
         <select
           value={tradeSession ?? ''} onChange={(e) => setTradeSession(e.target.value || null)}
           style={{ fontFamily: 'inherit', fontSize: 12, padding: '3px 6px', background: 'var(--panel3)', border: `1px solid ${tradeSession ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
         >
           <option value="">ALLE SESSIONS</option>
-          {sessionOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+          {sessionOptions.map((s) => <option key={s} value={s}>{sessionLabel(s)}</option>)}
         </select>
         <button onClick={() => setTradeWeekend(!tradeWeekend)} style={segBtn(tradeWeekend, true)}>WOCHENENDE</button>
         <div style={{ flex: 1 }} />
@@ -253,15 +247,15 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
       <div style={{ overflow: 'auto', flex: 1, minHeight: 0, fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: TRADES_GRID, gap: 6, padding: '4px 10px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
           <SortHeaderSmall label="DATUM/UHRZEIT" sortKey="closedAt" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} />
-          <SortHeaderSmall label="SYMBOL" sortKey="symbol" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} />
-          <div style={{ color: 'var(--txt3)' }}>TF</div>
+          <SortHeaderSmall label="MARKT" sortKey="symbol" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} />
+          <div style={{ color: 'var(--txt3)' }}>KERZE</div>
           <SortHeaderSmall label="SESSION" sortKey="session" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} />
-          <div style={{ color: 'var(--txt3)' }}>RICHT.</div>
-          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>ENTRY</div>
-          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>SL</div>
-          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>TP</div>
-          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>EXIT</div>
-          <SortHeaderSmall label="PNL" sortKey="pnl" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} align="right" />
+          <div style={{ color: 'var(--txt3)' }}>RICHTUNG</div>
+          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>EINSTIEG</div>
+          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>STOP</div>
+          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>ZIEL</div>
+          <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>AUSSTIEG</div>
+          <SortHeaderSmall label="ERGEBNIS" sortKey="pnl" sort={{ key: tradesSort, dir: tradesDir }} onSort={onSort} align="right" />
           <div style={{ textAlign: 'right', color: 'var(--txt3)' }}>RR</div>
           <div style={{ color: 'var(--txt3)' }}>LAUFZEIT</div>
           <div style={{ color: 'var(--txt3)' }}>GRUND</div>
@@ -270,9 +264,9 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
         {rows.map((t) => (
           <div key={t.id} style={{ display: 'grid', gridTemplateColumns: TRADES_GRID, gap: 6, padding: '5px 10px', borderBottom: '1px solid var(--line)' }}>
             <div style={{ color: 'var(--txt2)' }}>{fmtBerlinDateTime(t.closedAt)}</div>
-            <div style={{ color: 'var(--txt)' }}>{t.symbol}</div>
+            <div style={{ color: 'var(--txt)' }}>{marketLabel(t.symbol)}</div>
             <div style={{ color: 'var(--txt2)' }}>{t.timeframe ?? 'unbekannt'}</div>
-            <div style={{ color: 'var(--txt2)' }} title={t.session === '–' ? NO_SESSION_TOOLTIP : undefined}>{t.session}{t.isWeekend ? ' (WE)' : ''}</div>
+            <div style={{ color: 'var(--txt2)' }} title={t.session === '–' ? NO_SESSION_TOOLTIP : undefined}>{sessionLabel(t.session)}{t.isWeekend ? ' (WE)' : ''}</div>
             <div style={{ color: 'var(--txt2)' }}>{fmtDirection(t.direction)}</div>
             <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtPrice(t.entry)}</div>
             <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtPrice(t.sl)}</div>
@@ -280,7 +274,7 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
             <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtPrice(t.exit)}</div>
             <div style={{ textAlign: 'right', color: 'var(--txt)' }}>{fmtUsd(t.pnl)}</div>
             <div style={{ textAlign: 'right', color: 'var(--txt)' }} title={t.realizedR === null ? REASON.rr : undefined}>{fmtR(t.realizedR)}</div>
-            <div style={{ color: 'var(--txt2)' }}>{fmtDuration(t.openedAt, t.closedAt)}</div>
+            <div style={{ color: 'var(--txt2)' }}>{t.openedAt && t.closedAt ? fmtDuration(t.openedAt, t.closedAt) : '–'}</div>
             <div style={{ color: 'var(--txt2)' }}>{fmtReason(t.reason)}</div>
           </div>
         ))}
@@ -290,9 +284,9 @@ function TradesTab({ detail, tradeSymbol, tradeSession, tradeWeekend, setTradeSy
 }
 
 const TABS = [
-  { key: 'asset', label: 'Nach Asset' },
+  { key: 'asset', label: 'Nach Markt' },
   { key: 'session', label: 'Nach Session' },
-  { key: 'matrix', label: 'Asset × Session' },
+  { key: 'matrix', label: 'Markt × Session' },
   { key: 'trades', label: 'Alle Trades' },
 ];
 
@@ -360,8 +354,8 @@ export default function StrategyDetailModal({ strategyId, strategyName, source, 
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--txt)' }}>{name}</div>
-          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase' }}>{sourceLabel}</div>
-          {rangeLabel && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase' }}>{rangeLabel}</div>}
+          <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)', textTransform: 'uppercase' }}>{sourceLabel}</div>
+          {rangeLabel && <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: 'var(--txt2)', textTransform: 'uppercase' }}>{rangeLabel}</div>}
           <div style={{ flex: 1 }} />
           <button onClick={onClose} title="Schließen (ESC)" style={{ all: 'unset', cursor: 'pointer', color: 'var(--txt2)', fontSize: 16, padding: '0 4px' }}>✕</button>
         </div>
@@ -376,12 +370,12 @@ export default function StrategyDetailModal({ strategyId, strategyName, source, 
                 <span>{SYNTHETIC_CANDLE_TOOLTIP}</span>
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
               <div><div style={{ color: 'var(--txt3)' }}>TRADES</div><div style={{ color: 'var(--txt)' }}>{fmtInt(detail.overall.tradeCount)}</div></div>
-              <div><div style={{ color: 'var(--txt3)' }}>PNL</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.pnlTotalUsd)}</div></div>
-              <div><div style={{ color: 'var(--txt3)' }}>WINRATE</div><div style={{ color: 'var(--txt)' }} title={detail.overall.winRate === null ? REASON.winRate : undefined}>{fmtPct(detail.overall.winRate)}</div></div>
-              <div><div style={{ color: 'var(--txt3)' }}>EXPECTANCY</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.expectancyUsd)}</div></div>
-              <div><div style={{ color: 'var(--txt3)' }}>Ø PNL</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.avgPnlUsd)}</div></div>
+              <div><div style={{ color: 'var(--txt3)' }}>ERGEBNIS</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.pnlTotalUsd)}</div></div>
+              <div><div style={{ color: 'var(--txt3)' }}>TREFFERQUOTE</div><div style={{ color: 'var(--txt)' }} title={detail.overall.winRate === null ? REASON.winRate : undefined}>{fmtPct(detail.overall.winRate)}</div></div>
+              <div><div style={{ color: 'var(--txt3)' }}>ERWARTUNG</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.expectancyUsd)}</div></div>
+              <div><div style={{ color: 'var(--txt3)' }}>Ø ERGEBNIS</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(detail.overall.avgPnlUsd)}</div></div>
               <div><div style={{ color: 'var(--txt3)' }}>Ø RR</div><div style={{ color: 'var(--txt)' }} title={detail.overall.avgRealizedRR === null ? REASON.rr : undefined}>{fmtR(detail.overall.avgRealizedRR)}</div></div>
               <div><div style={{ color: 'var(--txt3)' }}>LETZTER TRADE</div><div style={{ color: 'var(--txt2)' }} title={detail.overall.lastTradeAt === null ? REASON.lastTrade : undefined}>{fmtBerlinDateTime(detail.overall.lastTradeAt)}</div></div>
               <div><div style={{ color: 'var(--txt3)' }}>OFFEN</div><div style={{ color: 'var(--txt2)' }}>{detail.openCount}</div></div>
@@ -395,10 +389,10 @@ export default function StrategyDetailModal({ strategyId, strategyName, source, 
 
             <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
               {activeTab === 'asset' && (
-                <GroupTable rows={detail.byAsset} labelKey="symbol" labelHeader="ASSET" sort={assetSort} onSort={(key) => setAssetSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))} />
+                <GroupTable rows={detail.byAsset} labelKey="symbol" label={marketLabel} labelHeader="MARKT" sort={assetSort} onSort={(key) => setAssetSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))} />
               )}
               {activeTab === 'session' && (
-                <GroupTable rows={detail.bySession} labelKey="session" labelHeader="SESSION" sort={sessionSort} onSort={(key) => setSessionSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))} />
+                <GroupTable rows={detail.bySession} labelKey="session" label={sessionLabel} labelHeader="SESSION" sort={sessionSort} onSort={(key) => setSessionSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))} />
               )}
               {activeTab === 'matrix' && (
                 <AssetSessionMatrix byAssetSession={detail.byAssetSession} bestCombo={detail.bestCombo} onCellClick={handleMatrixCellClick} />

@@ -3,6 +3,8 @@ import { fetchStrategies, fetchStrategyStats } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { todayBerlinDateStr } from '../lib/berlinDay';
 import { fmtUsd, fmtPct, fmtR, fmtRatio, fmtInt, fmtBerlinDateTime, REASON, compareByField, segBtn } from '../lib/statsFormat';
+import { useApp } from '../context/AppContext';
+import { marketLabel } from '../lib/symbols';
 import StatusPanel from '../api/StatusPanel';
 import SessionOverview from '../components/SessionOverview';
 import { FormerTrades, StatsTotal } from '../components/StatsSummary';
@@ -32,14 +34,14 @@ const RANGE_OPTIONS = [
 // CoinGecko's synthetic flat-OHLC daily candle (open=high=low=close) rather
 // than a real intraday-aggregated one; see worker/src/routes/stats.js's
 // hasSyntheticDailyCandles field.
-const SYNTHETIC_CANDLE_TOOLTIP = 'Backtest auf Tageskerzen ohne Intraday-Daten – nicht repräsentativ für Live-Timeframe';
+const SYNTHETIC_CANDLE_TOOLTIP = 'Backtest auf Tageskerzen: nicht vergleichbar mit dem Handel auf 15-Minuten-Kerzen';
 
 function SyntheticCandleBadge({ style }) {
   return (
     <span
       title={SYNTHETIC_CANDLE_TOOLTIP}
       style={{
-        fontSize: 11, color: 'var(--txt3)', border: '1px solid var(--line2)', padding: '1px 5px',
+        fontSize: 11, color: 'var(--txt3)',
         cursor: 'help', whiteSpace: 'nowrap', ...style,
       }}
     >
@@ -49,11 +51,11 @@ function SyntheticCandleBadge({ style }) {
 }
 
 const HEADER_TOOLTIP = {
-  trades: 'Anzahl geschlossener Trades. Klein darunter: Gewinne / Verluste / Breakeven.',
+  trades: 'Anzahl geschlossener Trades. Klein darunter: gewonnen / verloren / null.',
   pnl: 'Summe der realisierten Ergebnisse. In R nur über Trades mit hinterlegtem SL.',
-  winRate: 'Gewinn-Trades / (Gewinn-Trades + Verlust-Trades). Breakeven-Trades zählen nicht mit.',
+  winRate: 'Gewinn-Trades / (Gewinn-Trades + Verlust-Trades). Trades mit Ergebnis null zählen nicht mit.',
   expectancy: 'Erwarteter Gewinn/Verlust pro Trade: Trefferquote × Ø Gewinn − Gegenquote × Ø Verlust.',
-  avgPnl: 'Gesamt-PnL / Anzahl Trades.',
+  avgPnl: 'Gesamtergebnis / Anzahl Trades.',
   rr: 'Realisiert: tatsächliche Kursbewegung im Verhältnis zum SL-Abstand, mit Vorzeichen. Geplant (klein darunter): TP-Abstand im Verhältnis zum SL-Abstand.',
   lastTrade: 'Zeitpunkt des letzten geschlossenen Trades (Europe/Berlin).',
   open: 'Aktuell offene Trades dieser Strategie (fließen nicht in die Kennzahlen ein).',
@@ -111,8 +113,8 @@ function SortHeader({ label, sortKey, sort, onSort, align, tooltip }) {
 
 // Below its minimum width the table scrolls sideways; the strategy name
 // stays put (sticky), so a row can always be identified.
-const GRID_COLUMNS = 'minmax(130px,1.3fr) 100px 130px 90px 130px 100px 130px 150px 70px';
-const GRID_MIN_WIDTH = 1118;
+const GRID_COLUMNS = 'minmax(130px,1.3fr) 150px 130px 100px 130px 100px 130px 150px 70px';
+const GRID_MIN_WIDTH = 1178;
 const STICKY_NAME = { position: 'sticky', left: 0, zIndex: 1, background: 'inherit', paddingLeft: 12, minWidth: 0 };
 
 function StrategyNameButton({ name, active, onClick, style }) {
@@ -137,10 +139,10 @@ function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpen
       <div style={{ display: 'grid', gridTemplateColumns: GRID_COLUMNS, minWidth: GRID_MIN_WIDTH, padding: '4px 12px 4px 0', gap: 8, borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, zIndex: 2, background: 'var(--panel)' }}>
         <div style={STICKY_NAME}><SortHeader label="STRATEGIE" sortKey="name" sort={sort} onSort={onSort} /></div>
         <SortHeader label="TRADES" sortKey="tradeCount" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.trades} />
-        <SortHeader label="PNL GESAMT" sortKey="pnlTotalUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.pnl} />
-        <SortHeader label="WINRATE" sortKey="winRate" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.winRate} />
-        <SortHeader label="EXPECTANCY" sortKey="expectancyUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.expectancy} />
-        <SortHeader label="Ø PNL" sortKey="avgPnlUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.avgPnl} />
+        <SortHeader label="ERGEBNIS" sortKey="pnlTotalUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.pnl} />
+        <SortHeader label="TREFFERQUOTE" sortKey="winRate" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.winRate} />
+        <SortHeader label="ERWARTUNG" sortKey="expectancyUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.expectancy} />
+        <SortHeader label="Ø ERGEBNIS" sortKey="avgPnlUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.avgPnl} />
         <SortHeader label="Ø RR" sortKey="avgRealizedRR" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.rr} />
         <SortHeader label="LETZTER TRADE" sortKey="lastTradeAt" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.lastTrade} />
         <SortHeader label="OFFEN" sortKey="openCount" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.open} />
@@ -165,7 +167,7 @@ function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpen
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: 'var(--txt)' }}>{fmtInt(row.tradeCount)}</div>
-              <div style={{ fontSize: 11, color: 'var(--txt3)' }}>W:{row.wins} L:{row.losses} BE:{row.breakeven}</div>
+              <div style={{ fontSize: 11, color: 'var(--txt3)' }}>{row.wins} gew. · {row.losses} verl.{row.breakeven > 0 && ` · ${row.breakeven} null`}</div>
               {row.lowData && row.tradeCount > 0 && <div style={{ fontSize: 11, color: 'var(--txt3)' }}>wenig Daten</div>}
             </div>
 
@@ -206,28 +208,30 @@ function InfoDot({ text }) {
   return <span title={text} style={{ color: 'var(--txt3)', cursor: 'help', fontSize: 12 }}>ⓘ</span>;
 }
 
-function StrategyCard({ row, symbolLabel, sourceLabel, onOpen, onOpenDetail }) {
+// `simple`: the figures only, without links into the detailed tables.
+function StrategyCard({ row, symbolLabel, sourceLabel, simple, onOpen, onOpenDetail }) {
+  const Box = simple ? 'div' : 'button';
   const path = buildSparklinePath(row.pnlSeries, 100, 28);
   const hitText = row.wins + row.losses > 0 ? `von ${row.wins + row.losses} Trades` : 'keine Trades';
   return (
-    <button
-      onClick={() => onOpen(row.strategyId)}
+    <Box
+      onClick={simple ? undefined : () => onOpen(row.strategyId)}
       style={{
-        all: 'unset', cursor: 'pointer', background: 'var(--panel)', border: '1px solid var(--line)',
+        ...(simple ? null : { all: 'unset', cursor: 'pointer' }), background: 'var(--panel)', border: '1px solid var(--line)',
         padding: 14, display: 'flex', flexDirection: 'column', gap: 10, boxSizing: 'border-box',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <StrategyNameButton
+          {simple ? <div style={{ fontSize: 12, fontWeight: 700 }}>{row.name}</div> : <StrategyNameButton
             name={row.name}
             active={row.active}
             onClick={(e) => { e.stopPropagation(); onOpenDetail(row.strategyId); }}
             style={{ fontSize: 13, fontWeight: 700, display: 'block' }}
-          />
+          />}
           <div style={{ fontSize: 11, color: 'var(--txt3)', marginTop: 2, fontFamily: "'IBM Plex Mono',monospace" }}>{symbolLabel}</div>
         </div>
-        <div style={{ fontSize: 11, letterSpacing: '0.05em', color: 'var(--txt2)', border: '1px solid var(--line2)', padding: '2px 6px', textTransform: 'uppercase', flexShrink: 0 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.05em', color: 'var(--txt2)', textTransform: 'uppercase', flexShrink: 0 }}>
           {sourceLabel}
         </div>
       </div>
@@ -237,7 +241,7 @@ function StrategyCard({ row, symbolLabel, sourceLabel, onOpen, onOpenDetail }) {
 
       <div>
         <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--txt)' }}>{fmtUsd(row.pnlTotalUsd, 0)}</div>
-        <div style={{ fontSize: 12, color: 'var(--txt3)' }}>Gewinn gesamt</div>
+        <div style={{ fontSize: 12, color: 'var(--txt3)' }}>Ergebnis gesamt</div>
       </div>
       <div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--txt)' }} title={row.winRate === null ? REASON.winRate : undefined}>
@@ -257,9 +261,10 @@ function StrategyCard({ row, symbolLabel, sourceLabel, onOpen, onOpenDetail }) {
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--txt2)', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+        {!simple && <>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            Expectancy <InfoDot text="Erwarteter Gewinn/Verlust pro Trade im Schnitt." />
+            Erwartung <InfoDot text="Erwarteter Gewinn/Verlust pro Trade im Schnitt." />
           </span>
           <span title={row.expectancyUsd === null ? REASON.winRate : undefined}>{fmtUsd(row.expectancyUsd)}</span>
         </div>
@@ -269,6 +274,7 @@ function StrategyCard({ row, symbolLabel, sourceLabel, onOpen, onOpenDetail }) {
           </span>
           <span title={row.avgRealizedRR === null ? REASON.rr : undefined}>{fmtR(row.avgRealizedRR)}</span>
         </div>
+        </>}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
           <span>Letzter Trade</span>
           <span title={row.lastTradeAt === null ? REASON.lastTrade : undefined}>{fmtBerlinDateTime(row.lastTradeAt)}</span>
@@ -280,7 +286,7 @@ function StrategyCard({ row, symbolLabel, sourceLabel, onOpen, onOpenDetail }) {
           </div>
         )}
       </div>
-    </button>
+    </Box>
   );
 }
 
@@ -291,7 +297,9 @@ export default function Auswertung() {
   const [customTo, setCustomTo] = useState('');
   const [symbol, setSymbol] = useState('');
   const [sort, setSort] = useState({ key: 'expectancyUsd', dir: 'desc' });
-  const [view, setViewState] = useState(readInitialView);
+  const { simple } = useApp();
+  const [chosenView, setViewState] = useState(readInitialView);
+  const view = simple ? 'cards' : chosenView;
   const [highlightedStrategyId, setHighlightedStrategyId] = useState(null);
   const [openStrategyId, setOpenStrategyId] = useState(
     () => new URLSearchParams(window.location.search).get('strategy') || null
@@ -328,7 +336,7 @@ export default function Auswertung() {
   // (not the URL itself) — otherwise a freshly-loaded card view has nothing
   // to share until the user clicks the toggle once.
   useEffect(() => {
-    if (view !== 'cards') return;
+    if (chosenView !== 'cards') return;
     const url = new URL(window.location.href);
     if (url.searchParams.get('view') === 'cards') return;
     url.searchParams.set('view', 'cards');
@@ -390,10 +398,12 @@ export default function Auswertung() {
         <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt3)' }}>
           {statsQ.data ? `${rows.length} Strategien` : 'Lade Daten…'}
         </div>
+        {!simple && (
         <div style={{ display: 'flex', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12 }}>
           <button onClick={() => setView('table')} style={segBtn(view === 'table', true)}>TABELLE</button>
           <button onClick={() => setView('cards')} style={segBtn(view === 'cards')}>KACHELN</button>
         </div>
+        )}
       </div>
 
       <div style={{ background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 14, padding: '8px 14px', flexWrap: 'wrap' }}>
@@ -426,19 +436,19 @@ export default function Auswertung() {
           </div>
         )}
         <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
-        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Symbol</div>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--txt3)', textTransform: 'uppercase' }}>Markt</div>
         <select
           value={symbol} onChange={(e) => setSymbol(e.target.value)}
           style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, padding: '4px 6px', background: 'var(--panel3)', border: `1px solid ${symbol ? 'var(--acc)' : 'var(--line2)'}`, color: 'var(--txt)' }}
         >
           <option value="">ALLE</option>
-          {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
+          {SYMBOLS.map((s) => <option key={s} value={s}>{marketLabel(s)}</option>)}
         </select>
       </div>
 
       <StatusPanel loading={statsQ.loading} error={statsQ.error} onRetry={statsQ.reload} />
 
-      {summary && <StatsTotal summary={summary} isBacktest={source === 'backtest'} />}
+      {summary && <StatsTotal summary={summary} isBacktest={source === 'backtest'} simple={simple} />}
 
       {!statsQ.loading && !statsQ.error && rows.length === 0 && (
         <div style={{ background: 'var(--panel)', padding: '14px 16px', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12, color: 'var(--txt2)' }}>
@@ -459,8 +469,9 @@ export default function Auswertung() {
                 <StrategyCard
                   key={row.strategyId}
                   row={row}
+                  simple={simple}
                   sourceLabel={sourceLabel}
-                  symbolLabel={symbol || (strategyMeta.get(row.strategyId)?.asset_classes ?? []).join(' · ') || '–'}
+                  symbolLabel={symbol ? marketLabel(symbol) : (strategyMeta.get(row.strategyId)?.asset_classes ?? []).map(marketLabel).join(' · ') || '–'}
                   onOpen={focusStrategyRow}
                   onOpenDetail={openStrategyDetail}
                 />
@@ -470,11 +481,11 @@ export default function Auswertung() {
         </div>
       )}
 
-      {!statsQ.loading && !statsQ.error && rows.some((r) => r.tradeCount > 0) && (
+      {!statsQ.loading && !statsQ.error && rows.some((r) => r.tradeCount > 0) && !simple && (
         <SessionOverview rows={sortedRows} onOpenDetail={openStrategyDetail} />
       )}
 
-      {summary && <FormerTrades summary={summary} />}
+      {summary && !simple && <FormerTrades summary={summary} />}
 
       {openStrategyId && (
         <StrategyDetailModal

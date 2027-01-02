@@ -106,7 +106,7 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
         autosize: true,
         symbol: tvSymbol,
         interval: tvInterval,
-        timezone: 'Etc/UTC',
+        timezone: 'Europe/Berlin',
         theme: theme === 'dark' ? 'dark' : 'light',
         style: '1',
         locale: 'de_DE',

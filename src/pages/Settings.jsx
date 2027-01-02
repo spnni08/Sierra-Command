@@ -249,11 +249,11 @@ function SettingsPanel({ onLock }) {
         />
         <DemoNotAutomatable
           title="MEXC — Demo"
-          reason="MEXC bietet Demo-Trading nur über die Web/App-Oberfläche an, keine automatisierbare Sandbox-API zur Orderausführung."
+          reason="MEXC bietet Demo-Trading nur über die Web/App-Oberfläche an, keine Schnittstelle für automatische Orders."
         />
         <DemoNotAutomatable
           title="Coinbase — Demo"
-          reason="Coinbase Advanced Trade Sandbox liefert nur statische/gemockte Antworten, keine echte Order-Simulation."
+          reason="Die Testumgebung von Coinbase liefert nur feste Beispielantworten und simuliert keine echten Orders."
         />
       </div>
 
