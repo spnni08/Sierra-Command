@@ -25,8 +25,13 @@ export function marketSymbol(symbol) {
   return m ? `${m[1]}USDT` : null;
 }
 
-async function getJson(url, name) {
+async function getJson(url, name, retries = 0) {
   const res = await fetch(url.toString(), { headers: HEADERS });
+  // Cloudflare's outgoing IPs are shared, so a rate limit can hit by chance.
+  if (retries > 0 && (res.status === 429 || res.status >= 500)) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return getJson(url, name, retries - 1);
+  }
   if (!res.ok) throw new Error(`${name}_upstream_error:${res.status}`);
   return res.json();
 }
@@ -64,7 +69,7 @@ async function fromCoinbase(symbol, minutes, range) {
     url.searchParams.set('start', new Date(range.start).toISOString());
     url.searchParams.set('end', new Date(range.end).toISOString());
   }
-  const rows = await getJson(url, 'coinbase');
+  const rows = await getJson(url, 'coinbase', range ? 2 : 0);
   if (!Array.isArray(rows)) throw new Error('coinbase_bad_response');
   return toCandles(rows.map(([t, low, high, open, close, v]) => [t, open, high, low, close, v]));
 }
@@ -129,4 +134,28 @@ export async function fetch15mRange(symbol, startMs, endMs) {
   const expected = Math.round((last - first) / barMs) + 1;
   if (!(byTime.size >= expected * 0.95)) throw new Error(`coinbase_incomplete:${byTime.size}/${expected}`);
   return [...byTime.values()].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+const HISTORY_CHECK_KEY = 'history_15m_check';
+const HISTORY_CHECK_MS = 6 * 60 * MINUTE_MS;
+
+/** Every 6 hours: can the backtest's 15m history (30 days) be loaded from
+ * here? Shown in GET /health, since Cloudflare's IPs may be blocked at an
+ * exchange that answers everywhere else. */
+export async function checkHistorySource(env, now = Date.now()) {
+  const last = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(HISTORY_CHECK_KEY).first();
+  if (last && now - Date.parse(JSON.parse(last.value).at) < HISTORY_CHECK_MS) return { errors: [] };
+  const result = { at: new Date(now).toISOString() };
+  try {
+    result.bars = (await fetch15mRange('BTCUSDT', now - 30 * 24 * 60 * MINUTE_MS, now)).length;
+  } catch (err) {
+    result.error = err.message;
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)').bind(HISTORY_CHECK_KEY, JSON.stringify(result)).run();
+  return { errors: result.error ? [result.error] : [] };
+}
+
+export async function getHistoryStatus(env) {
+  const row = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(HISTORY_CHECK_KEY).first();
+  return row ? JSON.parse(row.value) : null;
 }

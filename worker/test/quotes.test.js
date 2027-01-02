@@ -76,6 +76,16 @@ describe('getQuote', () => {
     expect((await getQuote('EURUSD', env, monday)).source).toBe('kraken');
   });
 
+  it.each([
+    ['2027-01-08T21:30:00Z', 'kraken'], ['2027-01-08T22:30:00Z', 'twelvedata'], // winter
+    ['2027-07-09T20:30:00Z', 'kraken'], ['2027-07-09T21:30:00Z', 'twelvedata'], // summer
+    ['2027-07-11T20:30:00Z', 'twelvedata'], ['2027-07-11T21:30:00Z', 'kraken'],
+  ])('follows New York time for the forex weekend: %s -> %s', async (iso, source) => {
+    const now = Date.parse(iso);
+    stubFetch({ 'api.kraken.com': krakenBody(now), 'api.twelvedata.com': { close: '1.05', previous_close: '1.05' } });
+    expect((await getQuote('EURUSD', env, now)).source).toBe(source);
+  });
+
   it('keeps the real index and the ETF apart', async () => {
     stubFetch({
       'api.twelvedata.com': { close: '723.09', previous_close: '723.41' },

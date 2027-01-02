@@ -108,7 +108,11 @@ function SortHeader({ label, sortKey, sort, onSort, align, tooltip }) {
   );
 }
 
-const GRID_COLUMNS = '1.3fr 100px 130px 90px 130px 100px 130px 150px 70px';
+// Below its minimum width the table scrolls sideways; the strategy name
+// stays put (sticky), so a row can always be identified.
+const GRID_COLUMNS = 'minmax(130px,1.3fr) 100px 130px 90px 130px 100px 130px 150px 70px';
+const GRID_MIN_WIDTH = 1118;
+const STICKY_NAME = { position: 'sticky', left: 0, zIndex: 1, background: 'inherit', paddingLeft: 12, minWidth: 0 };
 
 function StrategyNameButton({ name, active, onClick, style }) {
   return (
@@ -129,8 +133,8 @@ function StrategyNameButton({ name, active, onClick, style }) {
 function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpenDetail }) {
   return (
     <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflow: 'auto' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: GRID_COLUMNS, padding: '4px 12px', gap: 8, borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--panel)' }}>
-        <SortHeader label="STRATEGIE" sortKey="name" sort={sort} onSort={onSort} />
+      <div style={{ display: 'grid', gridTemplateColumns: GRID_COLUMNS, minWidth: GRID_MIN_WIDTH, padding: '4px 12px 4px 0', gap: 8, borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, zIndex: 2, background: 'var(--panel)' }}>
+        <div style={STICKY_NAME}><SortHeader label="STRATEGIE" sortKey="name" sort={sort} onSort={onSort} /></div>
         <SortHeader label="TRADES" sortKey="tradeCount" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.trades} />
         <SortHeader label="PNL GESAMT" sortKey="pnlTotalUsd" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.pnl} />
         <SortHeader label="WINRATE" sortKey="winRate" sort={sort} onSort={onSort} align="right" tooltip={HEADER_TOOLTIP.winRate} />
@@ -147,13 +151,13 @@ function StatsTable({ rows, sort, onSort, rowRefs, highlightedStrategyId, onOpen
             key={row.strategyId}
             ref={(el) => { rowRefs.current[row.strategyId] = el; }}
             style={{
-              display: 'grid', gridTemplateColumns: GRID_COLUMNS, gap: 8, padding: '6px 12px',
+              display: 'grid', gridTemplateColumns: GRID_COLUMNS, minWidth: GRID_MIN_WIDTH, gap: 8, padding: '6px 12px 6px 0',
               borderBottom: '1px solid var(--line)',
-              background: highlighted ? 'var(--accsoft)' : 'transparent',
+              background: highlighted ? 'var(--accsoft)' : 'var(--panel)',
               transition: 'background 0.4s ease',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <div style={{ ...STICKY_NAME, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
               <StrategyNameButton name={row.name} active={row.active} onClick={() => onOpenDetail(row.strategyId)} />
               {row.hasSyntheticDailyCandles && <SyntheticCandleBadge />}
             </div>

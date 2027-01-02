@@ -62,6 +62,14 @@ input { font: inherit; }
   .sc-chart { flex: none !important; height: 55dvh; }
   input, select { font-size: 16px !important; }
   .sc-ticker > div, .sc-ticker > div > div { flex-shrink: 0; white-space: nowrap; }
+  /* Trade tables: instead of scrolling sideways (which hid the result), each
+     trade is a small block with symbol, direction and result on top. */
+  .sc-trade-head { display: none !important; }
+  .sc-trade-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px 10px !important; min-width: 0 !important; padding: 9px 12px !important; }
+  .sc-trade-row > * { text-align: left !important; overflow-wrap: anywhere; }
+  .sc-trade-row > [data-label]::before { content: attr(data-label); display: block; font-size: 9px; color: var(--txt3); }
+  .sc-trade-row > .sc-trade-pnl { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 12px; }
+  .sc-cal-nav { min-height: 34px; min-width: 38px; }
 }
 
 /* Nicht am Handy: dort würde der Status die Kurse verdecken. */

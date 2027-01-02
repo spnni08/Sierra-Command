@@ -74,12 +74,12 @@ const TWELVE_TTL = 10 * MINUTE_MS; // 3 symbols every 10 min = 432 of 800 credit
 
 // Kraken trades EUR/USD on weekends too and drifts away from the forex market's
 // closing price (16 pips on 2027-01-02), which the charts keep showing.
-// Friday 22:00 to Sunday 22:00 UTC; an hour off in summer, which is harmless.
+// Forex closes Friday 17:00 and reopens Sunday 17:00, New York time.
+const newYork = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hourCycle: 'h23' });
 function forexClosed(now) {
-  const d = new Date(now);
-  const day = d.getUTCDay();
-  const late = d.getUTCHours() >= 22;
-  return day === 6 || (day === 5 && late) || (day === 0 && !late);
+  const parts = Object.fromEntries(newYork.formatToParts(now).map((p) => [p.type, p.value]));
+  const late = Number(parts.hour) >= 17;
+  return parts.weekday === 'Sat' || (parts.weekday === 'Fri' && late) || (parts.weekday === 'Sun' && !late);
 }
 
 // SPX500/NAS100 are the SPY/QQQ ETFs: simulated trades were opened on that

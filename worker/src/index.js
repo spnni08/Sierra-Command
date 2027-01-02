@@ -13,6 +13,7 @@ import { handleWavescoutPriceRoute } from './routes/wavescout-price.js';
 import { withCors, handlePreflight } from './cors.js';
 import { checkOpenTrades } from './cron/checkOpenTrades.js';
 import { getForwardStatus, runForwardTests } from './forward/runForwardTests.js';
+import { checkHistorySource, getHistoryStatus } from './market/exchangeCandles.js';
 import { isPublicPath, checkBearerToken, unauthorized } from './auth.js';
 
 export default {
@@ -95,7 +96,7 @@ export default {
 };
 
 async function runCron(env) {
-  for (const job of [checkOpenTrades, runForwardTests]) {
+  for (const job of [checkOpenTrades, runForwardTests, checkHistorySource]) {
     try {
       const { errors } = await job(env);
       if (errors.length > 0) console.error(`${job.name}: ${errors.join(' | ')}`);
@@ -109,10 +110,12 @@ async function runCron(env) {
 // standstill like the one from 2026-11-06 is visible from outside.
 async function getHealth(env) {
   let forwardTests = null;
+  let history = null;
   try {
     forwardTests = await getForwardStatus(env);
+    history = await getHistoryStatus(env);
   } catch {
     // health must answer even without a database
   }
-  return Response.json({ status: 'ok', service: 'sierra-command-worker', forward_tests: forwardTests });
+  return Response.json({ status: 'ok', service: 'sierra-command-worker', forward_tests: forwardTests, backtest_history: history });
 }

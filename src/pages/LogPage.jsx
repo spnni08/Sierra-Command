@@ -4,7 +4,7 @@ import { fetchTrades, fetchActivityLog, fetchPnlCalendar } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
 import { pnlDisplay } from '../lib/pnlFormat';
-import { todayBerlinDateStr, isValidDateStr } from '../lib/berlinDay';
+import { todayBerlinDateStr, berlinDateParts, isValidDateStr } from '../lib/berlinDay';
 import StatusPanel from '../api/StatusPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
 
@@ -36,6 +36,11 @@ function segBtn(active, first) {
   };
 }
 
+const calNavBtn = {
+  padding: '2px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, lineHeight: 1.4,
+  border: '1px solid var(--line2)', background: 'var(--panel3)', color: 'var(--txt)',
+};
+
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 function fmtSigned(v) {
@@ -50,6 +55,13 @@ function fmtNum(v, dec = 2) {
 
 function pad2(n) {
   return String(n).padStart(2, '0');
+}
+
+// The calendar month a day filter falls into; null (no filter) = current month.
+function monthOf(dateStr) {
+  if (!dateStr) return null;
+  const [year, month] = dateStr.split('-').map(Number);
+  return { year, month };
 }
 
 // 'YYYY-MM-DD' -> 'DD.MM.YYYY', for the day-filter empty-state messages.
@@ -125,15 +137,20 @@ export default function LogPage() {
     const d = new URLSearchParams(window.location.search).get('date');
     return isValidDateStr(d) ? d : null;
   });
+  // Month shown in the PNL calendar; null follows the current month.
+  const [calMonth, setCalMonth] = useState(() => monthOf(dateFilter));
   const applyDateFilter = useCallback((dateStr) => {
     setDateFilterState(dateStr);
+    if (dateStr) setCalMonth(monthOf(dateStr));
     const url = dateStr ? `?date=${dateStr}` : window.location.pathname;
     window.history.pushState({ date: dateStr ?? null }, '', url);
   }, []);
   useEffect(() => {
     const onPopState = () => {
-      const d = new URLSearchParams(window.location.search).get('date');
-      setDateFilterState(isValidDateStr(d) ? d : null);
+      const param = new URLSearchParams(window.location.search).get('date');
+      const d = isValidDateStr(param) ? param : null;
+      setDateFilterState(d);
+      if (d) setCalMonth(monthOf(d));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -147,7 +164,7 @@ export default function LogPage() {
     () => fetchActivityLog(undefined, dateFilter || undefined),
     [dateFilter]
   );
-  const loadPnlCalendar = useCallback(() => fetchPnlCalendar(), []);
+  const loadPnlCalendar = useCallback(() => fetchPnlCalendar(calMonth?.year, calMonth?.month), [calMonth]);
   // All three polled — trades/activity so new events show up without a
   // reload, calendar so a trade closing updates the day's total live.
   const tradesQ = useFetch(loadTrades, [loadTrades], { pollMs: 20_000 });
@@ -185,10 +202,8 @@ export default function LogPage() {
     if (!calendarQ.data) return [];
     return buildCalendarCells(calendarQ.data.year, calendarQ.data.month, calendarQ.data.days);
   }, [calendarQ.data]);
-  // The calendar grid always shows the current month (no month-navigation
-  // UI) — a dateFilter from a different month still correctly filters
-  // trades/activity (server-side, independent of this grid), it just isn't
-  // highlighted here since the grid can't show a month it isn't displaying.
+  // Browsing to another month keeps the day filter; its day is only
+  // highlighted while its own month is shown.
   const highlightedDay = useMemo(() => {
     if (!dateFilter || !calendarQ.data) return null;
     const [y, m, d] = dateFilter.split('-').map(Number);
@@ -196,9 +211,14 @@ export default function LogPage() {
   }, [dateFilter, calendarQ.data]);
   const selDay = calRaw.find(c => c && c.day === highlightedDay && c.hasData);
   const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-  const calendarTitle = calendarQ.data
-    ? `${MONTH_NAMES[calendarQ.data.month - 1]} ${calendarQ.data.year}`
-    : '—';
+  const today = berlinDateParts();
+  const shownMonth = calMonth ?? today;
+  const isCurrentMonth = shownMonth.year === today.year && shownMonth.month === today.month;
+  const calendarTitle = `${MONTH_NAMES[shownMonth.month - 1]} ${shownMonth.year}`;
+  const shiftMonth = (delta) => {
+    const d = new Date(Date.UTC(shownMonth.year, shownMonth.month - 1 + delta, 1));
+    setCalMonth({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 });
+  };
   const logCount = openTrades.length + activityLog.length;
   const livePnl = useLiveTradePnl(openTrades);
   const tradesPanelLabel = dateFilter
@@ -257,20 +277,20 @@ export default function LogPage() {
             )}
             {!tradesQ.loading && !tradesQ.error && openTrades.length > 0 && (
               <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, overflowX: 'auto' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
+                <div className="sc-trade-head" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '4px 10px', color: 'var(--txt3)', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
                   <div>SYMBOL</div><div>RICHT.</div><div style={{ textAlign: 'right' }}>VOL.</div><div style={{ textAlign: 'right' }}>EINSTIEG</div><div style={{ textAlign: 'right' }}>SL</div><div style={{ textAlign: 'right' }}>TP</div><div>STRATEGIE</div><div style={{ textAlign: 'right' }}>FAKTOR</div><div style={{ textAlign: 'right' }}>LAUFZEIT</div><div style={{ textAlign: 'right' }}>P/L</div>
                 </div>
                 {openTrades.map((t) => {
                   const pnl = pnlDisplay(livePnl.get(t.id)?.pnl);
                   return (
-                    <div key={t.id} style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
+                    <div key={t.id} className="sc-trade-row" style={{ display: 'grid', gridTemplateColumns: '74px 60px 54px 84px 84px 84px 110px 60px 72px 1fr', gap: 8, padding: '5px 10px', borderBottom: '1px solid var(--line)', minWidth: 820 }}>
                       <div style={{ color: 'var(--txt)' }}>{t.symbol}</div><div style={{ color: 'var(--txt2)' }}>{t.dir}</div>
-                      <div style={{ textAlign: 'right' }}>{t.vol}</div><div style={{ textAlign: 'right' }}>{t.entryFmt}</div>
-                      <div style={{ textAlign: 'right' }}>{t.sl}</div><div style={{ textAlign: 'right' }}>{t.tp}</div>
-                      <div style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
-                      <div style={{ textAlign: 'right', color: 'var(--acc)' }}>{t.factor}</div>
-                      <div style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
-                      <div style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
+                      <div data-label="Vol." style={{ textAlign: 'right' }}>{t.vol}</div><div data-label="Einstieg" style={{ textAlign: 'right' }}>{t.entryFmt}</div>
+                      <div data-label="SL" style={{ textAlign: 'right' }}>{t.sl}</div><div data-label="TP" style={{ textAlign: 'right' }}>{t.tp}</div>
+                      <div data-label="Strategie" style={{ color: 'var(--txt2)' }}>{t.strategy}</div>
+                      <div className="sc-hide-mobile" style={{ textAlign: 'right', color: 'var(--acc)' }}>{t.factor}</div>
+                      <div data-label="Laufzeit" style={{ textAlign: 'right', color: 'var(--txt2)' }}>{t.duration}</div>
+                      <div className="sc-trade-pnl" style={{ textAlign: 'right', color: pnl.color, fontWeight: 600 }}>{pnl.text}</div>
                     </div>
                   );
                 })}
@@ -307,7 +327,15 @@ export default function LogPage() {
 
         <ErrorBoundary>
         <div style={{ background: 'var(--panel)', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL-Kalender · {calendarTitle}</div>
+          <div style={{ padding: '6px 12px', borderBottom: '1px solid var(--line)', background: 'var(--panel2)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--txt2)', textTransform: 'uppercase' }}>PNL-Kalender</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 0' }}>
+            <button onClick={() => shiftMonth(-1)} aria-label="Vorheriger Monat" title="Vorheriger Monat" className="sc-cal-nav" style={calNavBtn}>‹</button>
+            <button onClick={() => shiftMonth(1)} disabled={isCurrentMonth} aria-label="Nächster Monat" title="Nächster Monat" className="sc-cal-nav" style={{ ...calNavBtn, opacity: isCurrentMonth ? 0.35 : 1, cursor: isCurrentMonth ? 'default' : 'pointer' }}>›</button>
+            <div style={{ flex: 1, fontSize: 12, fontWeight: 600, paddingLeft: 4 }}>{calendarTitle}</div>
+            {!isCurrentMonth && (
+              <button onClick={() => setCalMonth(null)} className="sc-cal-nav" style={calNavBtn}>Aktueller Monat</button>
+            )}
+          </div>
           <StatusPanel loading={calendarQ.loading} error={calendarQ.error} onRetry={calendarQ.reload} />
           {!calendarQ.loading && !calendarQ.error && (
           <div style={{ padding: '10px 12px' }}>
