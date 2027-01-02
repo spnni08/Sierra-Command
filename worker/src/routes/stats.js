@@ -378,7 +378,7 @@ async function fetchBacktestTrades(env, { symbol, fromUtc, toUtc, strategyId }) 
       FROM backtest_runs
     )
     SELECT bt.id, bt.strategy_id, bt.symbol, bt.timeframe, bt.direction, bt.entry, bt.sl, bt.tp,
-           bt.exit_price, bt.pnl, bt.reason, bt.opened_at, bt.closed_at
+           bt.exit_price, bt.pnl, bt.volume, bt.reason, bt.opened_at, bt.closed_at
     FROM backtest_trades bt
     JOIN latest_runs lr ON lr.id = bt.backtest_run_id AND lr.rn = 1
     WHERE 1=1 ${where}
@@ -386,9 +386,8 @@ async function fetchBacktestTrades(env, { symbol, fromUtc, toUtc, strategyId }) 
   const stmt = params.length ? env.DB.prepare(sql).bind(...params) : env.DB.prepare(sql);
   const { results } = await stmt.all();
 
-  // exit_price is stored explicitly on backtest_trades (see schema.sql), so
-  // diff is exact, no derivation needed — direction decides which side of
-  // entry/exit counts as favorable.
+  // With a volume, pnl / volume is the price move after all costs. Older runs
+  // have none: there the plain entry/exit distance is used.
   return results.map((r) => ({
     id: r.id,
     strategyId: r.strategy_id,
@@ -403,7 +402,7 @@ async function fetchBacktestTrades(env, { symbol, fromUtc, toUtc, strategyId }) 
     reason: r.reason,
     openedAt: r.opened_at,
     closedAt: r.closed_at,
-    diff: r.direction === 'long' ? r.exit_price - r.entry : r.entry - r.exit_price,
+    diff: r.volume ? r.pnl / r.volume : r.direction === 'long' ? r.exit_price - r.entry : r.entry - r.exit_price,
   }));
 }
 

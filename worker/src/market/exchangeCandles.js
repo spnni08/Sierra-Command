@@ -135,27 +135,3 @@ export async function fetch15mRange(symbol, startMs, endMs) {
   if (!(byTime.size >= expected * 0.95)) throw new Error(`coinbase_incomplete:${byTime.size}/${expected}`);
   return [...byTime.values()].sort((a, b) => a.timestamp - b.timestamp);
 }
-
-const HISTORY_CHECK_KEY = 'history_15m_check';
-const HISTORY_CHECK_MS = 6 * 60 * MINUTE_MS;
-
-/** Every 6 hours: can the backtest's 15m history (30 days) be loaded from
- * here? Shown in GET /health, since Cloudflare's IPs may be blocked at an
- * exchange that answers everywhere else. */
-export async function checkHistorySource(env, now = Date.now()) {
-  const last = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(HISTORY_CHECK_KEY).first();
-  if (last && now - Date.parse(JSON.parse(last.value).at) < HISTORY_CHECK_MS) return { errors: [] };
-  const result = { at: new Date(now).toISOString() };
-  try {
-    result.bars = (await fetch15mRange('BTCUSDT', now - 30 * 24 * 60 * MINUTE_MS, now)).length;
-  } catch (err) {
-    result.error = err.message;
-  }
-  await env.DB.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)').bind(HISTORY_CHECK_KEY, JSON.stringify(result)).run();
-  return { errors: result.error ? [result.error] : [] };
-}
-
-export async function getHistoryStatus(env) {
-  const row = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(HISTORY_CHECK_KEY).first();
-  return row ? JSON.parse(row.value) : null;
-}

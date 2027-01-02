@@ -1,0 +1,40 @@
+name: Backtest-Kerzen
+# Legt 15-Minuten-Kerzen von BTC, ETH und SOL (Coinbase, gut ein Jahr) im Branch
+# „kerzen-daten“ ab. Der Worker liest sie für den Backtest in der App, siehe
+# worker/src/market/candleHistory.js. Braucht keine eigenen Secrets.
+on:
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backtest-kerzen.yml'
+      - 'worker/scripts/candles/**'
+      - 'worker/src/market/**'
+permissions:
+  contents: write
+concurrency:
+  group: backtest-kerzen
+jobs:
+  kerzen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kerzen laden
+        working-directory: worker
+        run: node scripts/candles/build-candles.mjs --out /tmp/daten
+      - name: Ergebnis veröffentlichen
+        run: |
+          # Immer genau ein Commit, damit der Branch nicht wächst.
+          cd /tmp/daten
+          git init -q -b kerzen-daten
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Kerzen $(date -u +%FT%H:%MZ)"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kerzen-daten
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -169,6 +169,18 @@ jobs:
             echo "backtest_trades.timeframe already present — skipping."
           fi
 
+          echo "Probing backtest_trades.volume..."
+          set +e
+          npx wrangler d1 execute sierra-command-db --remote --command "SELECT volume FROM backtest_trades LIMIT 1" >/tmp/probe_backtest_trades_volume.log 2>&1
+          BACKTEST_TRADES_VOLUME_PROBE=$?
+          set -e
+          if [ $BACKTEST_TRADES_VOLUME_PROBE -ne 0 ]; then
+            echo "backtest_trades.volume missing — adding it (plain ADD COLUMN, nullable, no rebuild needed)."
+            npx wrangler d1 execute sierra-command-db --remote --command "ALTER TABLE backtest_trades ADD COLUMN volume REAL"
+          else
+            echo "backtest_trades.volume already present — skipping."
+          fi
+
           echo "Probing activity_log.user_agent..."
           set +e
           npx wrangler d1 execute sierra-command-db --remote --command "SELECT user_agent FROM activity_log LIMIT 1" >/tmp/probe_activity_log_ua.log 2>&1
