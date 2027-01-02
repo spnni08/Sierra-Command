@@ -2,6 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { fetchTrades, fetchStrategies, fetchBacktestRuns, fetchPnlCalendar } from '../api/client';
 import { berlinDateParts } from '../lib/berlinDay';
+import { fmtUsd } from '../lib/pnlFormat';
+import { parseDbTimestamp, fmtBerlinShort, fmtBerlinDate } from '../lib/dbTime';
+import { byClosedAtDesc } from '../lib/trades';
 import { useFetch } from '../api/useFetch';
 import StatusPanel from '../api/StatusPanel';
 import { StrategyStatsHeaderRow, StrategyStatsRow } from '../components/StrategyStatsTable';
@@ -36,16 +39,9 @@ export function toStrategyStatRow(strategy, backtestRuns) {
   };
 }
 
-function fmtClosedTime(ts) {
-  if (!ts) return '—';
-  const [date, time] = ts.split(' ');
-  const [, m, d] = date.split('-');
-  return `${d}.${m}. ${time?.slice(0, 5) ?? ''}`;
-}
-
 function fmtHours(openedAt, closedAt) {
-  const start = new Date(openedAt.replace(' ', 'T') + 'Z');
-  const end = new Date(closedAt.replace(' ', 'T') + 'Z');
+  const start = parseDbTimestamp(openedAt);
+  const end = parseDbTimestamp(closedAt);
   const hrs = Math.max(0, (end - start) / 3_600_000);
   return hrs.toFixed(1).replace('.', ',') + ' h';
 }
@@ -59,29 +55,15 @@ function normalizeSymbol(sym) {
 
 function toClosedRow(t) {
   const neg = (t.pnl ?? 0) < 0;
-  const pnlAbs = Math.abs(t.pnl ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return {
-    time: fmtClosedTime(t.closed_at),
+    time: fmtBerlinShort(t.closed_at),
     symbol: normalizeSymbol(t.symbol),
     dir: t.direction === 'long' ? 'LONG' : 'SHORT',
     strategy: t.strategy_name || '—',
     duration: fmtHours(t.opened_at, t.closed_at || t.opened_at),
-    pnl: (neg ? '−' : '+') + pnlAbs + ' €',
+    pnl: fmtUsd(t.pnl),
     neg,
   };
-}
-
-function fmtSignedEUR(v) {
-  if (!Number.isFinite(v)) return '—';
-  const s = Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (v >= 0 ? '+' : '−') + s + ' €';
-}
-
-// D1 stores closed_at as 'YYYY-MM-DD HH:MM:SS' (no explicit timezone
-// suffix) — treated as UTC here, matching how the rest of the app parses
-// these timestamps (see ProTerminal.jsx's fmtOpenDuration).
-function parseDbTimestamp(ts) {
-  return new Date(ts.replace(' ', 'T') + 'Z');
 }
 
 // Real win rate + trade count over closed trades within the trailing N
@@ -143,7 +125,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
   // at whatever they were on mount, in both live and backtest mode.
   const closedQ = useFetch(loadClosedTrades, [loadClosedTrades], { pollMs: 20_000 });
   const recentClosedTrades = useMemo(
-    () => (closedQ.data || []).slice(0, 5).map(toClosedRow),
+    () => [...(closedQ.data || [])].sort(byClosedAtDesc).slice(0, 5).map(toClosedRow),
     [closedQ.data]
   );
 
@@ -230,7 +212,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         {
           label: 'Max. Drawdown (letzter Lauf)',
           val: latestBacktestRun?.max_drawdown != null ? '−' + fmtPct(Math.abs(latestBacktestRun.max_drawdown)) : '—',
-          sub: latestBacktestRun ? `Lauf vom ${latestBacktestRun.created_at?.slice(0, 10) ?? '—'}` : 'Noch keine Backtest-Daten',
+          sub: latestBacktestRun ? `Lauf vom ${fmtBerlinDate(latestBacktestRun.created_at)}` : 'Noch keine Backtest-Daten',
           accent: true,
         },
       ]
@@ -238,7 +220,7 @@ export default function Dashboard({ goAutoSettings, goLog }) {
         { label: 'Kontostand', val: '—', sub: 'Keine Konto-/Margin-Datenquelle vorhanden' },
         {
           label: 'Ergebnis heute',
-          val: todayStats ? fmtSignedEUR(todayStats.total) : '—',
+          val: todayStats ? fmtUsd(todayStats.total) : '—',
           sub: todayStats ? 'aus geschlossenen Trades (pnl-calendar)' : 'Keine Trades heute',
         },
         {
@@ -316,16 +298,16 @@ export default function Dashboard({ goAutoSettings, goLog }) {
           <div style={{ padding: '11px 12px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 9 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
               <div style={{ width: 9, height: 9, background: 'var(--txt2)' }} />
-              <div style={{ flex: 1, color: 'var(--txt2)' }}>MT5/OANDA · Forex/Indizes</div><div style={{ color: 'var(--txt)' }}>{fmtSignedEUR(monthPnlBySource.mt5)}</div>
+              <div style={{ flex: 1, color: 'var(--txt2)' }}>MT5/OANDA · Forex/Indizes</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(monthPnlBySource.mt5)}</div>
             </div>
             <div style={{ height: 6, background: 'var(--panel3)' }}><div style={{ width: `${Math.abs(monthPnlBySource.mt5) / maxAbs * 100}%`, height: '100%', background: 'var(--txt2)' }} /></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
               <div style={{ width: 9, height: 9, background: 'var(--acc)' }} />
-              <div style={{ flex: 1, color: 'var(--txt2)' }}>Binance · Krypto</div><div style={{ color: 'var(--txt)' }}>{fmtSignedEUR(monthPnlBySource.exch)}</div>
+              <div style={{ flex: 1, color: 'var(--txt2)' }}>Binance · Krypto</div><div style={{ color: 'var(--txt)' }}>{fmtUsd(monthPnlBySource.exch)}</div>
             </div>
             <div style={{ height: 6, background: 'var(--panel3)' }}><div style={{ width: `${Math.abs(monthPnlBySource.exch) / maxAbs * 100}%`, height: '100%', background: 'var(--acc)' }} /></div>
             <div style={{ display: 'flex', alignItems: 'center', paddingTop: 4, borderTop: '1px solid var(--line)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 11 }}>
-              <div style={{ flex: 1, color: 'var(--txt2)' }}>Gesamt</div><div style={{ fontWeight: 600 }}>{fmtSignedEUR(monthPnlBySource.total)}</div>
+              <div style={{ flex: 1, color: 'var(--txt2)' }}>Gesamt</div><div style={{ fontWeight: 600 }}>{fmtUsd(monthPnlBySource.total)}</div>
             </div>
           </div>
             ); })()}

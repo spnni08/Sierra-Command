@@ -5,7 +5,7 @@ import { STRATEGY_SUGGESTIONS, SIGNAL_FACTORS, MULTI_CHART_TILES } from '../data
 import { fetchBacktestRuns, fetchStrategies, fetchStrategyLogicVersions, fetchTrades, runBacktest } from '../api/client';
 import { useFetch } from '../api/useFetch';
 import { useLiveTradePnl } from '../api/useLiveTradePnl';
-import { pnlDisplay, fmtPnlNum } from '../lib/pnlFormat';
+import { pnlDisplay, fmtUsd } from '../lib/pnlFormat';
 import { normalizeSymbol } from '../lib/symbols';
 import { BACKTEST_ADAPTER_STATUS } from '../lib/backtestAdapters';
 import StatusPanel from '../api/StatusPanel';
@@ -71,7 +71,7 @@ function liveSum(livePnlValues) {
 
 function fmtSignedLivePnlTotal(livePnlValues) {
   const sum = liveSum(livePnlValues);
-  return sum === null ? '—' : fmtPnlNum(sum) + ' €';
+  return sum === null ? '—' : fmtUsd(sum);
 }
 
 function liveTotalColor(trades, livePnl) {
