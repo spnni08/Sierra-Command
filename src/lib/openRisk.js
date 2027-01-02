@@ -7,11 +7,12 @@ export function openRisk(trades) {
   let usd = 0;
   let withoutStop = 0;
   for (const t of trades) {
-    if (!Number.isFinite(t.sl)) {
+    const sl = t.current_sl ?? t.sl; // the trailed stop, as the worker's exit check uses it
+    if (!Number.isFinite(sl)) {
       withoutStop++;
       continue;
     }
-    const distance = t.direction === 'long' ? t.entry - t.sl : t.sl - t.entry;
+    const distance = t.direction === 'long' ? t.entry - sl : sl - t.entry;
     usd += Math.max(0, distance) * t.volume;
   }
   return { usd, withoutStop, positions: new Set(trades.map((t) => t.position_group_id ?? t.id)).size };

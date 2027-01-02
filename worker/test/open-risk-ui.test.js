@@ -19,6 +19,11 @@ describe('openRisk', () => {
     expect(openRisk(trades)).toEqual({ usd: 20, withoutStop: 1, positions: 3 });
   });
 
+  it('uses the trailed stop, not the original one', () => {
+    expect(openRisk([{ ...long, current_sl: 89800 }]).usd).toBe(10);
+    expect(openRisk([{ ...long, current_sl: 90500 }]).usd).toBe(0);
+  });
+
   it('is zero without open trades', () => {
     expect(openRisk([])).toEqual({ usd: 0, withoutStop: 0, positions: 0 });
   });

@@ -143,6 +143,7 @@ export default function TradingViewWidget({ symbol, interval = 'M15', height }) 
 
     return () => {
       cancelled = true;
+      setDone({ key: null, failed: false }); // switching back loads the chart again
       if (host) host.innerHTML = '';
       widgetRef.current = null;
     };
