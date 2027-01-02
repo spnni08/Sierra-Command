@@ -185,6 +185,9 @@ CREATE TABLE IF NOT EXISTS backtest_trades (
   -- from before this column existed are NULL, shown as "unbekannt" same as
   -- trades.timeframe — never backfilled by guessing.
   timeframe TEXT,
+  -- Position size. pnl is net of all costs, so pnl / volume is the net price
+  -- move routes/stats.js computes R from. NULL for older runs.
+  volume REAL,
   opened_at TEXT NOT NULL,
   closed_at TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))

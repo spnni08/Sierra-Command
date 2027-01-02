@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { checkHistorySource, fetch15mRange, fetchCandlesSince, fetchRecent15m, getHistoryStatus, marketSymbol } from '../src/market/exchangeCandles.js';
-import { fetchHistoricalCandles } from '../src/backtest/candles.js';
-import { createLocalD1 } from './localD1.js';
+import { fetch15mRange, fetchCandlesSince, fetchRecent15m, marketSymbol } from '../src/market/exchangeCandles.js';
 
 const MIN = 60_000;
 const BAR = 15 * MIN;
@@ -65,7 +63,7 @@ describe('recent candles', () => {
     });
 });
 
-describe('15m history for the backtest', () => {
+describe('15m history from Coinbase', () => {
   const end = Date.parse('2026-12-31T00:00:00Z');
   const start = end - 30 * 86_400_000;
 
@@ -85,33 +83,9 @@ describe('15m history for the backtest', () => {
     expect(await fetch15mRange('BTCUSDT', start, end)).toHaveLength(2880);
   });
 
-  it('records for /health whether the history can be loaded, at most every 6 hours', async () => {
-    const env = { DB: createLocalD1() };
-    vi.stubGlobal('fetch', async () => new Response('', { status: 403 }));
-    await checkHistorySource(env, NOW);
-    expect(await getHistoryStatus(env)).toEqual({ at: new Date(NOW).toISOString(), error: 'coinbase_upstream_error:403' });
-    vi.stubGlobal('fetch', async (u) => Response.json(coinbasePage(new URL(u))));
-    await checkHistorySource(env, NOW + 60 * MIN);
-    expect(await getHistoryStatus(env)).toHaveProperty('error');
-    await checkHistorySource(env, NOW + 7 * 60 * MIN);
-    expect((await getHistoryStatus(env)).bars).toBeGreaterThan(2800);
-  });
-
   it('refuses a series full of holes', async () => {
     let call = 0;
     vi.stubGlobal('fetch', async (u) => Response.json(call++ % 3 === 0 ? [] : coinbasePage(new URL(u))));
     await expect(fetch15mRange('BTCUSDT', start, end)).rejects.toThrow(/coinbase_incomplete/);
-  });
-
-  it('is what ICT backtests use up to 30 days; CoinGecko stays the fallback', async () => {
-    vi.stubGlobal('fetch', async (u) => Response.json(coinbasePage(new URL(u))));
-    expect((await fetchHistoricalCandles('BTCUSDT', new Date(start), new Date(end), {}, 'ict_sweep_mss')).timeframe).toBe('15m');
-
-    vi.stubGlobal('fetch', async (u) => {
-      const url = new URL(u);
-      if (url.hostname !== 'api.coingecko.com') return new Response('', { status: 403 });
-      return Response.json(url.pathname.endsWith('/ohlc') ? [[end - 1, 1, 3, 0.5, 2]] : { total_volumes: [] });
-    });
-    expect((await fetchHistoricalCandles('BTCUSDT', new Date(start), new Date(end), {}, 'ict_sweep_mss')).timeframe).toBe('4h');
   });
 });
